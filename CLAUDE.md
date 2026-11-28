@@ -61,6 +61,7 @@ Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMns
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-11-29 (chat): Screen must stay swappable (e.g. a rectangular or square SPI LCD later). Face code draws in screen-independent units from config (width, height, shape) and talks to the display through a driver interface, so only the driver changes.
 - 2026-11-29 (chat): Size reference: Eilik-sized (about 11 x 10.5 x 13 cm) is realistic with the Pi 5 in the body; the smaller Eiliko charm-bot size is too tiny for a Pi 5. Our own design, not a copy.
 - 2026-11-29 (chat): Touch reactions: Inday should know when it's touched and show cute expressions when tapped. Use the round LCD's built-in touch (tap, double tap, long press, swipe) first; later add petting: a capacitive touch sensor under the top of the head shell (PiicoDev Capacitive Touch Sensor, 3 pads, A$7.35, chains onto the existing PiicoDev cable) so Inday can tell a pat from a stroke and its direction; MPR121 (12 pads) if we want more of the shell touch-sensitive.
 - 2026-11-29 (chat): Look and feel goal: a cute cube-style desk robot like the M5Stack Stack-chan video (boxy head with the screen as the face, kawaii eyes, blush marks and a heart, sitting on a small swivel base). Not an exact copy: mainly that small, compact size. Plan: small head (screen + camera) on the pan-tilt, with the Pi 5, ReSpeaker and servo driver hidden in the base; face design must be our own.
