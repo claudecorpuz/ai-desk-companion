@@ -61,6 +61,7 @@ Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMns
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-11-29 (pc): Persona draft in `prompts/inday-persona.md`: humour level and Taglish approved. Still open: boundaries (topics Inday should never joke about, things it must always or never do), which Claude is thinking about.
 - 2026-11-29 (pc): Call me Claude (not Adrian), pronouns he/him. Inday's persona says "Claude" means its owner, never the AI model it runs on.
 - 2026-11-28 (pc): Face recognition: only Adrian enrolled for now; everyone else gets a generic greeting; more people can opt in later.
 - 2026-11-28 (pc): Voice is hybrid: Piper (offline) for English, Azure Speech fil-PH neural voice for Tagalog/Taglish, Piper as offline fallback.
