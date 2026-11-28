@@ -61,6 +61,7 @@ Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMns
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-11-28 (pc): Drafted design blueprint (architecture, wiring, states, events, phases): https://claude.ai/artifact/6TD4z1KFNThtrRFBVnHewJ
 - 2026-11-28 (chat): Set up this repo as the shared notes between the mobile chat and Claude Code on the PC.
 - 2026-11-28 (chat): Parts ordered from Core Electronics, AusPost Express. Fusion HAT+ and AI HAT+ not needed for now.
 - 2026-11-28 (chat): Keep the standard Camera Module 3 (not NoIR); in the dark, fall back to voice recognition.
