@@ -26,7 +26,7 @@ If that is empty, ask the user what to log and stop.
    - YYYY-MM-DD (pc): <note>
    ```
 
-   - Use today's date in **Sydney time** (`TZ=Australia/Sydney date +%F`), not UTC.
+   - Use today's date in **Sydney time**, not UTC: `TZ='AEST-10AEDT,M10.1.0,M4.1.0/3' date +%F`. (Don't use `TZ=Australia/Sydney`: Git Bash on Windows has no zoneinfo and silently falls back to UTC, giving yesterday's date before 11am Sydney time.)
    - The source is always `pc` here. `chat` is reserved for entries made from the mobile chat.
    - Change nothing else in the log.
 
