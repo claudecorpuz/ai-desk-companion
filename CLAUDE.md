@@ -61,7 +61,7 @@ Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMns
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
-- 2026-11-29 (chat): Touch reactions: Inday should know when it's touched and show cute expressions when tapped. Use the round LCD's built-in touch (tap, double tap, long press, swipe) first; optional capacitive touch pad on the head/base later for head pats.
+- 2026-11-29 (chat): Touch reactions: Inday should know when it's touched and show cute expressions when tapped. Use the round LCD's built-in touch (tap, double tap, long press, swipe) first; later add petting: a capacitive touch sensor under the top of the head shell (PiicoDev Capacitive Touch Sensor, 3 pads, A$7.35, chains onto the existing PiicoDev cable) so Inday can tell a pat from a stroke and its direction; MPR121 (12 pads) if we want more of the shell touch-sensitive.
 - 2026-11-29 (chat): Look and feel goal: a cute cube-style desk robot like the M5Stack Stack-chan video (boxy head with the screen as the face, kawaii eyes, blush marks and a heart, sitting on a small swivel base). Not an exact copy: mainly that small, compact size. Plan: small head (screen + camera) on the pan-tilt, with the Pi 5, ReSpeaker and servo driver hidden in the base; face design must be our own.
 - 2026-11-29 (pc): Persona draft in `prompts/inday-persona.md`: humour level and Taglish approved. Still open: boundaries (topics Inday should never joke about, things it must always or never do), which Claude is thinking about.
 - 2026-11-29 (pc): Call me Claude (not Adrian), pronouns he/him. Inday's persona says "Claude" means its owner, never the AI model it runs on.
