@@ -10,7 +10,7 @@ This file is the shared memory between two places I work: the **claude.ai mobile
 - Never commit `.env` or API keys.
 
 ## Who I am and how to work with me
-- Claude (Adrian Claude Corpuz), Sydney. Dynamics 365 developer (C#, JavaScript, Azure). New to Python and Raspberry Pi.
+- Claude (Adrian Claude Corpuz), Sydney. **Call me Claude (not Adrian); pronouns he/him.** Dynamics 365 developer (C#, JavaScript, Azure). New to Python and Raspberry Pi.
 - **I want to learn, not just copy.** Explain what each piece of code does and *why*, compare with C#/JS where useful, and let me type and run things myself. Give short exercises.
 - Give an implementation plan first, before writing or changing code.
 - I speak English, Tagalog and Taglish.
@@ -61,6 +61,7 @@ Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMns
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-11-29 (pc): Call me Claude (not Adrian), pronouns he/him. Inday's persona says "Claude" means its owner, never the AI model it runs on.
 - 2026-11-28 (pc): Face recognition: only Adrian enrolled for now; everyone else gets a generic greeting; more people can opt in later.
 - 2026-11-28 (pc): Voice is hybrid: Piper (offline) for English, Azure Speech fil-PH neural voice for Tagalog/Taglish, Piper as offline fallback.
 - 2026-11-28 (pc): Personality: witty assistant. Dry humour, efficient, helpful first; English by default, Taglish when the mood is casual.
