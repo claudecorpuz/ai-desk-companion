@@ -61,6 +61,7 @@ Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMns
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-11-29 (chat): Look and feel goal: a cute cube-style desk robot like the M5Stack Stack-chan video (boxy head with the screen as the face, kawaii eyes, blush marks and a heart, sitting on a small swivel base). Consider swapping the round LCD for a square one to match; face design must be our own.
 - 2026-11-29 (pc): Persona draft in `prompts/inday-persona.md`: humour level and Taglish approved. Still open: boundaries (topics Inday should never joke about, things it must always or never do), which Claude is thinking about.
 - 2026-11-29 (pc): Call me Claude (not Adrian), pronouns he/him. Inday's persona says "Claude" means its owner, never the AI model it runs on.
 - 2026-11-28 (pc): Face recognition: only Adrian enrolled for now; everyone else gets a generic greeting; more people can opt in later.
