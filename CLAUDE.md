@@ -16,7 +16,7 @@ This file is the shared memory between two places I work: the **claude.ai mobile
 - I speak English, Tagalog and Taglish.
 
 ## What we're building
-A personal, customisable AI desk companion on a Raspberry Pi 5 that:
+**Inday**, a personal, customisable AI desk companion on a Raspberry Pi 5. Personality: witty assistant (dry humour, efficient, helpful first; English by default, Taglish when casual). It:
 - listens (wake word), talks through Claude, and speaks replies in English, Tagalog or Taglish
 - shows an animated face with emotions on a round screen (Claude picks the mood per reply)
 - turns its head (pan-tilt servos) and recognises faces with a camera, greeting me by name and following me
@@ -39,7 +39,7 @@ VCC→3.3V (pin 1), GND→pin 6, DIN→GPIO10 (19), CLK→GPIO11 (23), CS→GPIO
 
 ## Architecture
 - One Python app, `asyncio`, run as a systemd service. An **orchestrator** owns a state machine (idle → listening → thinking → speaking) and an event bus; parts never call each other directly.
-- Modules: `brain/` (Anthropic SDK, streaming, prompt caching, last 20 turns + memory summary), `ears/` (openWakeWord, faster-whisper), `mouth/` (Piper TTS; Tagalog voice TBD, cloud fallback), `face/` (Waveshare GC9A01 driver + Pillow), `head/` (PiicoDev Servo, smoothing, angle limits), `vision/` (Picamera2 + OpenCV YuNet/SFace), `web/` (FastAPI settings + health), memory in SQLite.
+- Modules: `brain/` (Anthropic SDK, streaming, prompt caching, last 20 turns + memory summary), `ears/` (openWakeWord, wake word "hey Inday", faster-whisper), `mouth/` (hybrid: Piper for English, Azure Speech fil-PH neural voice for Tagalog/Taglish, Piper fallback when offline), `face/` (Waveshare GC9A01 driver + Pillow), `head/` (PiicoDev Servo, smoothing, angle limits), `vision/` (Picamera2 + OpenCV YuNet/SFace), `web/` (FastAPI settings + health), memory in SQLite.
 - Everything changeable lives in `config.yaml` (validated with pydantic). API key in `.env` (git-ignored).
 - Brain: Claude Haiku (`claude-haiku-5-5`) by default; `claude-sonnet-5-5` for harder/deeper chats. Model names come from config only.
 - Cost target: under ~A$5/month on Haiku. Uses a separate Claude Console API account (not the claude.ai subscription).
@@ -61,6 +61,10 @@ Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMns
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-11-28 (pc): Face recognition: only Adrian enrolled for now; everyone else gets a generic greeting; more people can opt in later.
+- 2026-11-28 (pc): Voice is hybrid: Piper (offline) for English, Azure Speech fil-PH neural voice for Tagalog/Taglish, Piper as offline fallback.
+- 2026-11-28 (pc): Personality: witty assistant. Dry humour, efficient, helpful first; English by default, Taglish when the mood is casual.
+- 2026-11-28 (pc): Robot name is Inday; wake word "hey Inday" (custom openWakeWord model, trained in Phase 2; built-in "hey jarvis" for testing until then).
 - 2026-11-28 (pc): Drafted design blueprint (architecture, wiring, states, events, phases): https://claude.ai/artifact/6TD4z1KFNThtrRFBVnHewJ
 - 2026-11-28 (chat): Set up this repo as the shared notes between the mobile chat and Claude Code on the PC.
 - 2026-11-28 (chat): Parts ordered from Core Electronics, AusPost Express. Fusion HAT+ and AI HAT+ not needed for now.
