@@ -1,0 +1,67 @@
+# Desk Companion Robot — project context
+
+This file carries over the planning done in a claude.ai chat (28 Nov 2026) so Claude Code can continue from there.
+
+## Sync rules (read first)
+This file is the shared memory between two places I work: the **claude.ai mobile chat** (on the go) and **Claude Code on my PC** (`C:\ClaudeAIRobotProject`). Both read and write it through this GitHub repo: `claudecorpuz/ai-desk-companion`.
+- **At the start of every session, run `git pull`** so you see notes added from the other side.
+- **When a decision is made or I share an insight**, add a dated line to the "Decisions and insights log" at the bottom, then commit and push straight away.
+- Keep the rest of this file current: if a decision changes a section above (parts, architecture, phases), update that section too.
+- Never commit `.env` or API keys.
+
+## Who I am and how to work with me
+- Claude (Adrian Claude Corpuz), Sydney. Dynamics 365 developer (C#, JavaScript, Azure). New to Python and Raspberry Pi.
+- **I want to learn, not just copy.** Explain what each piece of code does and *why*, compare with C#/JS where useful, and let me type and run things myself. Give short exercises.
+- Give an implementation plan first, before writing or changing code.
+- I speak English, Tagalog and Taglish.
+
+## What we're building
+A personal, customisable AI desk companion on a Raspberry Pi 5 that:
+- listens (wake word), talks through Claude, and speaks replies in English, Tagalog or Taglish
+- shows an animated face with emotions on a round screen (Claude picks the mood per reply)
+- turns its head (pan-tilt servos) and recognises faces with a camera, greeting me by name and following me
+- has a phone-friendly settings app, long-term memory, and a health page
+- must stay **maintainable for years**: swappable modules, pinned versions, backups
+
+Later extensions (designed for, not built yet): smart home via Home Assistant (lights, Apple TV, HomeKit Bridge for Siri), conversation/face-event logging with privacy toggles, emotional-support mode (Sonnet for deeper chats, private mode, crisis signposting e.g. Lifeline 13 11 14), portable battery (Geekworm X1200 + 2x18650 under the Pi), optional AI HAT+, optional offline fallback model, 3D-printed enclosure by a friend.
+
+## Hardware (ordered from Core Electronics, 28 Nov 2026, $583.54 incl. Express shipping)
+- Raspberry Pi 5 8GB, official 27W USB-C PSU, 64GB Pi OS preloaded microSD, Active Cooler, micro-HDMI cable
+- ReSpeaker Lite USB 2-Mic Array (No ESP32) + Mono Enclosed Speaker 4R 5W (plugged into the ReSpeaker, for echo cancellation)
+- Waveshare 1.28" Round LCD with Touch, 240x240, GC9A01 (SPI) + CST816S touch (I2C); 20cm F/F jumper wires
+- Mini Pan-Tilt Kit with micro servos; PiicoDev Servo Driver (4ch) + PiicoDev Adapter for Raspberry Pi + PiicoDev cable; Pi 4 15.3W PSU powers the servos via the driver's USB-C
+- Raspberry Pi Camera Module 3 (standard; includes Pi 5 FPC cable) + spare FPC cable
+
+Open checks when parts arrive: whether the PiicoDev adapter covers pins 1–12; ReSpeaker speaker output works as Pi audio out (fallback: Adafruit USB speaker); verify screen pin map against the Waveshare wiki.
+
+### Planned screen pin map (Waveshare demo defaults)
+VCC→3.3V (pin 1), GND→pin 6, DIN→GPIO10 (19), CLK→GPIO11 (23), CS→GPIO8 (24), DC→GPIO25 (22), RST→GPIO27 (13), BL→GPIO18 (12), TP_SDA→GPIO2 (3), TP_SCL→GPIO3 (5), TP_INT→GPIO4 (7), TP_RST→GPIO17 (11).
+
+## Architecture
+- One Python app, `asyncio`, run as a systemd service. An **orchestrator** owns a state machine (idle → listening → thinking → speaking) and an event bus; parts never call each other directly.
+- Modules: `brain/` (Anthropic SDK, streaming, prompt caching, last 20 turns + memory summary), `ears/` (openWakeWord, faster-whisper), `mouth/` (Piper TTS; Tagalog voice TBD, cloud fallback), `face/` (Waveshare GC9A01 driver + Pillow), `head/` (PiicoDev Servo, smoothing, angle limits), `vision/` (Picamera2 + OpenCV YuNet/SFace), `web/` (FastAPI settings + health), memory in SQLite.
+- Everything changeable lives in `config.yaml` (validated with pydantic). API key in `.env` (git-ignored).
+- Brain: Claude Haiku (`claude-haiku-5-5`) by default; `claude-sonnet-5-5` for harder/deeper chats. Model names come from config only.
+- Cost target: under ~A$5/month on Haiku. Uses a separate Claude Console API account (not the claude.ai subscription).
+
+## Project layout
+```
+desk-companion/
+  config.yaml  .env  requirements.txt  README.md
+  companion/ main.py orchestrator.py config.py brain/ ears/ mouth/ face/ head/ vision/ web/
+  data/  tests/
+```
+
+## Phases
+0. Prepare (laptop): Console account + API key, GitHub repo, Python 3.11+, VS Code, Git; build the brain and chat in the terminal. **← we are here**
+1. Assemble and boot: cooler, SD, setup wizard (shared PC monitor/keyboard), enable SSH/SPI/I2C
+2. Voice  3. Face  4. Head  5. Vision  6. Settings app + memory
+
+Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMnseVf
+
+## Decisions and insights log
+Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-11-28 (chat): Set up this repo as the shared notes between the mobile chat and Claude Code on the PC.
+- 2026-11-28 (chat): Parts ordered from Core Electronics, AusPost Express. Fusion HAT+ and AI HAT+ not needed for now.
+- 2026-11-28 (chat): Keep the standard Camera Module 3 (not NoIR); in the dark, fall back to voice recognition.
+- 2026-11-28 (chat): Build as a desk companion first; enclosure (3D print by a friend) should leave room for a future X1200 battery board.
