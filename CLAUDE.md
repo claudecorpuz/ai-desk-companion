@@ -42,6 +42,7 @@ VCC→3.3V (pin 1), GND→pin 6, DIN→GPIO10 (19), CLK→GPIO11 (23), CS→GPIO
 - Modules: `brain/` (Anthropic SDK, streaming, prompt caching, last 20 turns + memory summary), `ears/` (openWakeWord, wake word "hey Inday", faster-whisper), `mouth/` (hybrid: Piper for English, Azure Speech fil-PH neural voice for Tagalog/Taglish, Piper fallback when offline), `face/` (Waveshare GC9A01 driver + Pillow), `head/` (PiicoDev Servo, smoothing, angle limits), `vision/` (Picamera2 + OpenCV YuNet/SFace), `web/` (FastAPI settings + health), memory in SQLite.
 - Everything changeable lives in `config.yaml` (validated with pydantic). API key in `.env` (git-ignored).
 - Brain: Claude Haiku (`claude-haiku-5-5`) by default; `claude-sonnet-5-5` for harder/deeper chats. Model names come from config only.
+- Brain is **provider-swappable**: `brain/` exposes one interface (e.g. `think(messages) -> reply + mood`, streamed) with an adapter per provider: `anthropic` (default), `openai`, `azure_openai`, `ollama` (local/offline fallback, OpenAI-compatible). `config.yaml` sets `brain.provider`, `brain.model` and `brain.fallback`. Mood comes back in a provider-neutral format (small JSON); provider-only features (prompt caching, tool-call formats) stay inside their adapter. Each provider's API key lives in `.env`.
 - Cost target: under ~A$5/month on Haiku. Uses a separate Claude Console API account (not the claude.ai subscription).
 
 ## Project layout
@@ -72,6 +73,8 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-11-30 (chat): Brain must be switchable to other models/providers (e.g. OpenAI, Azure OpenAI, local Ollama) via config, behind one brain interface with per-provider adapters. Claude Haiku stays the default. See Architecture.
+- 2026-11-30 (chat): Offline brain is possible on the Pi 5 8GB CPU with a small 1–3B model (Ollama/llama.cpp) as a fallback only; weaker than Claude, slower, weaker Tagalog. AI HAT+ (13 TOPS $124, 26 TOPS $195.23, AI HAT+ 2 $289 at Core) not needed now.
 - 2026-11-30 (chat): Future reproducibility: may later make Inday reproducible for friends or retail, possibly smaller. Keep code portable now (hardware drivers behind interfaces, all pins/devices in config, BOM tracked in repo). See "Future miniaturisation and reproducibility" section.
 - 2026-11-29 (chat): Screen must stay swappable (e.g. a rectangular or square SPI LCD later). Face code draws in screen-independent units from config (width, height, shape) and talks to the display through a driver interface, so only the driver changes.
 - 2026-11-29 (chat): Size reference: Eilik-sized (about 11 x 10.5 x 13 cm) is realistic with the Pi 5 in the body; the smaller Eiliko charm-bot size is too tiny for a Pi 5. Our own design, not a copy.
