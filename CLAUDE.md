@@ -59,8 +59,20 @@ desk-companion/
 
 Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMnseVf
 
+## Future miniaturisation and reproducibility
+Not being built now, but code and docs must not block it. Once v1 works, I may make smaller copies for friends or even retail.
+- **Possible smaller targets:** Pi Zero 2 W; a Compute Module (CM4/CM5) on a custom carrier board; or an ESP32-S3 "thin" robot (screen, mic, speaker, servos) with the AI running on a server or home PC.
+- **Rules for code written now:**
+  - Each hardware part sits behind a small driver interface (display, audio in/out, servos, camera, touch). The rest of the app only talks to those interfaces, so a new board means new drivers, not a rewrite.
+  - Pins, bus numbers, device names, screen size and shape come from `config.yaml`, never hard-coded.
+  - Keep heavy work (Claude, speech-to-text, face recognition) swappable between running on the device and running on a remote server, chosen in config.
+  - Don't depend on Pi 5-only features unless there's a fallback.
+- **Keep in the repo:** a parts list (BOM) with suppliers and prices in `hardware/bom.md`, wiring notes, and later the enclosure STL files.
+- **If it ever goes retail (Australia):** RCM compliance (EMC and radio; prefer pre-certified Wi-Fi modules or Compute Modules), lithium battery safety if a battery is built in, Privacy Act for camera and face data (biometric), per-unit AI API costs (subscription or local model), and the "Powered by Raspberry Pi" program.
+
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-11-30 (chat): Future reproducibility: may later make Inday reproducible for friends or retail, possibly smaller. Keep code portable now (hardware drivers behind interfaces, all pins/devices in config, BOM tracked in repo). See "Future miniaturisation and reproducibility" section.
 - 2026-11-29 (chat): Screen must stay swappable (e.g. a rectangular or square SPI LCD later). Face code draws in screen-independent units from config (width, height, shape) and talks to the display through a driver interface, so only the driver changes.
 - 2026-11-29 (chat): Size reference: Eilik-sized (about 11 x 10.5 x 13 cm) is realistic with the Pi 5 in the body; the smaller Eiliko charm-bot size is too tiny for a Pi 5. Our own design, not a copy.
 - 2026-11-29 (chat): Touch reactions: Inday should know when it's touched and show cute expressions when tapped. Use the round LCD's built-in touch (tap, double tap, long press, swipe) first; later add petting: a capacitive touch sensor under the top of the head shell (PiicoDev Capacitive Touch Sensor, 3 pads, A$7.35, chains onto the existing PiicoDev cable) so Inday can tell a pat from a stroke and its direction; MPR121 (12 pads) if we want more of the shell touch-sensitive.
