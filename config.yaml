@@ -1,0 +1,10 @@
+brain:
+  provider: anthropic          # anthropic | openai | azure_openai | ollama
+  model: claude-haiku-5-5      # everyday chat
+  deep_model: claude-sonnet-5-5  # harder or deeper chats (used later)
+  max_tokens: 400              # keeps spoken replies short (and cheap)
+  history_turns: 20            # how many past turns Inday remembers
+
+persona:
+  file: prompts/inday-persona.md
+  moods: [neutral, happy, amused, thinking, surprised, sad, sleepy, love]
