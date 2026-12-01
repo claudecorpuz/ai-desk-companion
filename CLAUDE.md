@@ -77,6 +77,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-02 (pc): Persona now lists what Inday can do right now (talk only: no reminders, notes, news/weather, web, or memory between sessions) and must not offer anything else; update the list as features land. [ignore] rule got clear signs (broadcast phrasing, addressed to someone else, one side of a call); works in testing. Phase 2 proper fix: orchestrator tells the brain whether speech came after the wake word or in the follow-up window.
 - 2026-11-30 (chat): Users set up and configure Inday from their phone: setup hotspot + QR code on the screen on first boot, then a local web page at `inday.local`, with a pairing code shown on Inday's screen to log in. Added to Architecture and Phase 6.
 - 2026-11-30 (chat): Brain must be switchable to other models/providers (e.g. OpenAI, Azure OpenAI, local Ollama) via config, behind one brain interface with per-provider adapters. Claude Haiku stays the default. See Architecture.
 - 2026-11-30 (chat): Offline brain is possible on the Pi 5 8GB CPU with a small 1–3B model (Ollama/llama.cpp) as a fallback only; weaker than Claude, slower, weaker Tagalog. AI HAT+ (13 TOPS $124, 26 TOPS $195.23, AI HAT+ 2 $289 at Core) not needed now.
