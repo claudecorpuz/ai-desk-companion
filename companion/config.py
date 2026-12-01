@@ -14,6 +14,7 @@ class BrainConfig(StrictModel):
     provider: Literal["anthropic", "openai", "azure_openai", "ollama"] = "anthropic"
     model: str
     deep_model: str | None = None
+    effort: Literal["low", "medium", "high"] = "low"
     max_tokens: int = Field(default=400, gt=0, le=4096)
     history_turns: int = Field(default=20, ge=0)
 
@@ -21,6 +22,7 @@ class BrainConfig(StrictModel):
 class PersonaConfig(StrictModel):
     file: Path
     moods: list[str] = Field(min_length=1)
+    langs: list[str] = Field(min_length=1)
 
 
 class AppConfig(StrictModel):
