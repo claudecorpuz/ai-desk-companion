@@ -1,0 +1,21 @@
+import pytest
+from pydantic import ValidationError
+
+from companion.config import load_config
+
+
+def test_real_config_loads():
+    config = load_config()
+    assert config.persona.moods[0] == "neutral"
+    assert config.persona.file.exists()
+
+
+def test_typo_in_config_is_rejected(tmp_path):
+    bad = tmp_path / "config.yaml"
+    bad.write_text(
+        "brain:\n  model: x\n  modle: y\n"
+        "persona:\n  file: p.md\n  moods: [neutral]\n  langs: [en]\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValidationError):
+        load_config(bad)
