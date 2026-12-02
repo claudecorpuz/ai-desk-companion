@@ -45,10 +45,20 @@ class AudioConfig(StrictModel):
         return self
 
 
+class SttConfig(StrictModel):
+    engine: Literal["faster_whisper"] = "faster_whisper"
+    model: Literal["tiny", "base", "small", "medium"] = "base"
+    language: Literal["auto", "en", "tl"] = "auto"
+    compute_type: Literal["int8", "float32"] = "int8"
+    beam_size: int = Field(default=1, ge=1, le=10)
+    threads: int = Field(default=4, ge=1, le=16)
+
+
 class AppConfig(StrictModel):
     brain: BrainConfig
     persona: PersonaConfig
     audio: AudioConfig
+    stt: SttConfig
 
 
 def load_config(path: str | Path = "config.yaml") -> AppConfig:
