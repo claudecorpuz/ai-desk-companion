@@ -34,7 +34,7 @@ Later extensions (designed for, not built yet): smart home via Home Assistant (l
 - Raspberry Pi Camera Module 3 (standard; includes Pi 5 FPC cable) + spare FPC cable
 - **Not in the order, needed:** USB-A to USB-C *data* cable (not charge-only) for ReSpeaker → Pi; using a spare from home. Short (≤30cm) suits the enclosure. Add to `hardware/bom.md`.
 
-Dev Pi (my build): hostname `acnc`, SSH `adrianclaude@acnc.local`; Raspberry Pi OS with Control Centre (replaces Raspberry Pi Configuration); SSH, SPI, I2C, VNC and serial console on; `/dev/i2c-1` and `/dev/spidev0.0` present. The robot is still called Inday; `inday.local` in the Architecture is the planned name for user-facing units.
+Dev Pi (my build): hostname `acnc`, SSH `adrianclaude@acnc.local`; **must be 64-bit Raspberry Pi OS** (the preloaded card was 32-bit `armhf`; reflashing with Imager, 2 Dec 2026); Raspberry Pi OS with Control Centre (replaces Raspberry Pi Configuration); SSH, SPI, I2C, VNC and serial console on; `/dev/i2c-1` and `/dev/spidev0.0` present. The robot is still called Inday; `inday.local` in the Architecture is the planned name for user-facing units.
 
 Open checks when parts arrive: whether the PiicoDev adapter covers pins 1–12; ~~ReSpeaker speaker output works as Pi audio out~~ (confirmed 2 Dec 2026: ALSA card name `Lite`, record and playback OK); verify screen pin map against the Waveshare wiki.
 
@@ -83,6 +83,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-02 (pc): The preloaded SD card had **32-bit** Raspberry Pi OS (`dpkg --print-architecture` = `armhf`, `getconf LONG_BIT` = 32) with a 64-bit kernel, so `uname`/login show aarch64 and it looked 64-bit. pip then finds no ctranslate2 (faster-whisper) package, and most later libraries (onnxruntime, openWakeWord, OpenCV) are 64-bit only. Decision: reflash with 64-bit Raspberry Pi OS via Imager (hostname `acnc`, user `adrianclaude`, Wi-Fi, SSH preset), then redo setup. Always check `dpkg --print-architecture` = `arm64` on a new Pi.
 - 2026-12-02 (pc): Phase 2 step 2 done: `AudioIn`/`AudioOut` interfaces, sounddevice driver (device by name, software volume, mono to N channels) and `python -m companion.audio` record/playback work on the Pi (3 s, peak ~11.5k of 32767, same quality as arecord). ReSpeaker channels 0 and 1 sounded the same, so keep `use_channel: 0`; revisit with background noise / during playback (echo cancellation) in step 6. Next: step 3, faster-whisper speech-to-text.
 - 2026-12-02 (pc): Pi needs system packages before `pip install -r requirements.txt`: `sudo apt install -y libportaudio2 libopenblas0`. Pi OS points pip at piwheels, whose numpy links to the system OpenBLAS (error was `libopenblas.so.0: cannot open shared object file`). Put these in the README setup steps.
 - 2026-12-02 (pc): Build log & command runbook published (first boot, SSH, brain on the Pi, ReSpeaker tests, cheat sheet, troubleshooting): https://claude.ai/artifact/Vswk7radGdr9oa4KhmXNyB. Keep it updated as steps are done.
