@@ -53,6 +53,11 @@ class SttConfig(StrictModel):
     beam_size: int = Field(default=1, ge=1, le=10)
     threads: int = Field(default=4, ge=1, le=16)
     hint_words: list[str] = Field(default_factory=list)
+    max_seconds: float = Field(default=15, gt=0, le=60)
+    start_timeout_s: float = Field(default=5, gt=0, le=30)
+    end_silence_ms: int = Field(default=800, ge=200, le=5000)
+    silence_threshold: int = Field(default=500, ge=0, le=32767)
+    fallback_model: Literal["tiny", "base", "small"] | None = "tiny"
 
 
 class AppConfig(StrictModel):

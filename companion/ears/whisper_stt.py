@@ -1,11 +1,13 @@
 import asyncio
 import time
+from collections.abc import AsyncIterator
 
 import numpy as np
 from faster_whisper import WhisperModel
 
 from companion.config import SttConfig
 from companion.ears.base import Transcript
+from companion.ears.endpoint import EndOfSpeech
 
 
 class WhisperSpeechToText:
@@ -40,3 +42,24 @@ class WhisperSpeechToText:
         )
         text = " ".join(segment.text.strip() for segment in segments)
         return Transcript(text=text, language=info.language, seconds=time.perf_counter() - start)
+    async def listen(self, frames: AsyncIterator[np.ndarray], sample_rate: int) -> Transcript:
+        # Whisper can't stream: collect frames until the speaker stops, then transcribe
+        detector = EndOfSpeech(self.config, sample_rate)
+        chunks: list[np.ndarray] = []
+        stopped_at = time.perf_counter()
+        async for frame in frames:
+            chunks.append(frame)
+            if detector.is_loud(frame):
+                stopped_at = time.perf_counter()
+            if detector.update(frame):
+                break
+
+        audio = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.int16)
+        audio_seconds = len(audio) / sample_rate
+        if not detector.heard_speech:
+            return Transcript(text="", language="", seconds=0.0, audio_seconds=audio_seconds)
+
+        result = await self.transcribe(audio, sample_rate)
+        result.seconds = time.perf_counter() - stopped_at
+        result.audio_seconds = audio_seconds
+        return result

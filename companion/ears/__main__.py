@@ -4,16 +4,14 @@ import time
 from contextlib import aclosing
 from pathlib import Path
 
-import numpy as np
 from dotenv import load_dotenv
 
+from companion.audio.file_audio import FileAudioIn
 from companion.audio.sounddevice_audio import SoundDeviceAudioIn
 from companion.audio.wavfile import read_wav
 from companion.config import SttConfig, load_config
-from companion.ears.base import SpeechToText
+from companion.ears.base import SpeechToText, Transcript
 from companion.ears.factory import make_stt
-
-SECONDS = 5
 
 
 def is_audio_path(arg: str) -> bool:
@@ -28,32 +26,46 @@ def wav_files(paths: list[str]) -> list[Path]:
     return files
 
 
-async def record(mic: SoundDeviceAudioIn, frame_ms: int) -> np.ndarray:
-    frames_needed = SECONDS * 1000 // frame_ms
-    chunks: list[np.ndarray] = []
-    async with aclosing(mic.frames()) as frames:
-        async for frame in frames:
-            chunks.append(frame)
-            if len(chunks) >= frames_needed:
-                break
-    return np.concatenate(chunks)
+def show(label: str, result: Transcript, live: bool) -> None:
+    when = "after you stopped" if live else "to transcribe"
+    said = result.text or "(nothing heard)"
+    print(f"{label}[{result.language or '-'}, {result.seconds:.1f}s {when}, "
+          f"{result.audio_seconds:.1f}s of audio] {said}")
 
 
-async def transcribe_files(stt: SpeechToText, files: list[Path]) -> None:
+async def files_once(stt: SpeechToText, files: list[Path]) -> None:
+    """Send each whole file at once (the benchmark mode)."""
     for file in files:
-        samples, sample_rate = read_wav(file)
-        result = await stt.transcribe(samples, sample_rate)
-        print(f"{file.name}: [{result.language}, {result.seconds:.1f}s] {result.text}")
+        samples, rate = read_wav(file)
+        show(f"{file.name}: ", await stt.transcribe(samples, rate), live=False)
+
+
+async def files_live(stt: SpeechToText, files: list[Path], frame_ms: int) -> None:
+    """Play each file through a pretend mic at real speed, so listen() streams it."""
+    for file in files:
+        samples, rate = read_wav(file)
+        mic = FileAudioIn(samples, rate, frame_ms)
+        async with aclosing(mic.frames()) as frames:
+            show(f"{file.name}: ", await stt.listen(frames, rate), live=True)
+
+
+async def from_mic(stt: SpeechToText, config) -> None:
+    mic = SoundDeviceAudioIn(config.audio)
+    while input("\nPress Enter, then talk; stop when you're done (q to quit): ").strip().lower() != "q":
+        print("Listening...")
+        async with aclosing(mic.frames()) as frames:
+            show("", await stt.listen(frames, config.audio.sample_rate), live=True)
 
 
 async def main() -> None:
     # Usage:
-    #   python -m companion.ears [model] [language]                   talk into the mic
-    #   python -m companion.ears [model] [language] <folder or .wav>  transcribe saved files
-    #   python -m companion.ears azure [language] ...                 use Azure Speech instead
+    #   python -m companion.ears [azure | model] [language]                     talk into the mic
+    #   python -m companion.ears [azure | model] [language] <folder or .wav>    transcribe saved files
+    #   python -m companion.ears [azure | model] [language] live <folder>       stream files like a mic
     load_dotenv()  # API keys from .env
     args = sys.argv[1:]
-    words = [a for a in args if not is_audio_path(a)]
+    live = "live" in args
+    words = [a for a in args if not is_audio_path(a) and a != "live"]
     paths = [a for a in args if is_audio_path(a)]
 
     config = load_config()
@@ -62,6 +74,8 @@ async def main() -> None:
     if words and words[0] == "azure":
         overrides["engine"] = "azure"
         words = [""] + words[1:]  # no model to choose for Azure
+    elif words and words[0]:
+        overrides["engine"] = "faster_whisper"  # naming a model means local Whisper
     if len(words) > 0 and words[0]:
         overrides["model"] = words[0]
     if len(words) > 1:
@@ -75,15 +89,12 @@ async def main() -> None:
     stt = make_stt(stt_config)
     print(f"Loaded in {time.perf_counter() - start:.1f}s")
 
-    if paths:
-        await transcribe_files(stt, wav_files(paths))
-        return
-
-    mic = SoundDeviceAudioIn(config.audio)
-    while input(f"\nPress Enter, then talk for {SECONDS}s (q to quit): ").strip().lower() != "q":
-        samples = await record(mic, config.audio.frame_ms)
-        result = await stt.transcribe(samples, config.audio.sample_rate)
-        print(f"[{result.language}, {result.seconds:.1f}s] {result.text}")
+    if paths and live:
+        await files_live(stt, wav_files(paths), config.audio.frame_ms)
+    elif paths:
+        await files_once(stt, wav_files(paths))
+    else:
+        await from_mic(stt, config)
 
 
 if __name__ == "__main__":
