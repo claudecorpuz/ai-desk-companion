@@ -12,32 +12,39 @@ from companion.ears.endpoint import loudness
 SECONDS = 5
 
 
-async def measure(mic: SoundDeviceAudioIn, frame_ms: int, seconds: int) -> list[float]:
-    """Loudness of each frame for a few seconds."""
+async def measure(mic: SoundDeviceAudioIn, frame_ms: int, seconds: float) -> list[float]:
+    """Loudness of each frame for a few seconds, skipping the first half-second
+    (the click of the Enter key you just pressed)."""
+    skip = 500 // frame_ms
     levels: list[float] = []
     async with aclosing(mic.frames()) as frames:
         async for frame in frames:
             levels.append(loudness(frame))
-            if len(levels) >= seconds * 1000 // frame_ms:
+            if len(levels) >= skip + seconds * 1000 // frame_ms:
                 break
-    return levels
+    return levels[skip:]
 
 
 async def levels() -> None:
     """Measure the room, then your voice, and suggest a silence_threshold."""
     audio = load_config().audio
     mic = SoundDeviceAudioIn(audio)
-    input("Stay QUIET (normal room, fan running), press Enter, wait 3 s...")
+    input("Press Enter, then stay QUIET for 3 s (room as normal, fan running)...")
     quiet = await measure(mic, audio.frame_ms, 3)
-    input("Now press Enter and TALK normally for 3 s...")
+    input("Press Enter, then TALK normally for 3 s...")
     talk = await measure(mic, audio.frame_ms, 3)
-    noise, voice = max(quiet), float(np.median(talk))
-    print(f"Quiet room: typical {np.median(quiet):.0f}, loudest {noise:.0f}")
-    print(f"Talking:    typical {voice:.0f}, loudest {max(talk):.0f}")
-    if voice > noise * 2:
-        print(f"Suggested stt.silence_threshold: {int((noise + voice) / 2)}")
+
+    # Room: what 90% of quiet frames stay under (ignores rare clicks)
+    # Voice: your louder quarter of frames (the words, not the gaps between them)
+    noise = float(np.percentile(quiet, 90))
+    voice = float(np.percentile(talk, 75))
+    print(f"Room noise: {noise:.0f}   (quietest {min(quiet):.0f}, loudest {max(quiet):.0f})")
+    print(f"Your voice: {voice:.0f}   (loudest {max(talk):.0f})")
+    if voice > noise * 3:
+        # Halfway on a "times louder" scale, since hearing works in ratios
+        print(f"Suggested stt.silence_threshold: {int((noise * voice) ** 0.5)}")
     else:
-        print("Your voice is barely louder than the room: move closer or reduce the noise.")
+        print("Your voice is less than 3x louder than the room: move closer or reduce the noise.")
 
 
 async def main() -> None:
