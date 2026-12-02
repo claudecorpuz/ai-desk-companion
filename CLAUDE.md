@@ -6,6 +6,7 @@ This file carries over the planning done in a claude.ai chat (28 Nov 2026) so Cl
 This file is the shared memory between two places I work: the **claude.ai mobile chat** (on the go) and **Claude Code on my PC** (`C:\ClaudeAIRobotProject`). Both read and write it through this GitHub repo: `claudecorpuz/ai-desk-companion`.
 - **At the start of every session, run `git pull`** so you see notes added from the other side.
 - **When a decision is made or I share an insight**, add a dated line to the "Decisions and insights log" at the bottom, then commit and push straight away.
+- **Switching places:** on the PC, `/switch-mobile` writes a handover entry (where we are, next steps) before moving to the chat; `/switch-pc` pulls and summarises what the chat added when coming back. In the chat, start with "Read CLAUDE.md and continue from the latest handover", and log decisions here so the PC sees them.
 - Keep the rest of this file current: if a decision changes a section above (parts, architecture, phases), update that section too.
 - Never commit `.env` or API keys.
 
@@ -77,6 +78,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-02 (pc): Added `/switch-mobile` and `/switch-pc` skills for handing work between the PC and the claude.ai chat (see Sync rules).
 - 2026-12-02 (pc): Hardware setup moves to the claude.ai chat. Parts all received; visual check only (each part gets tested properly in its own phase). First boot: preloaded SD card + monitor using the Core Electronics leaflet, with Pi 5 changes: Active Cooler in place of the case step, monitor on HDMI0 (next to USB-C) plugged in before power, 27W PSU, camera/screen/ReSpeaker/servo driver left unplugged. Wizard: Australia/Sydney, Wi-Fi, run updates. Then Raspberry Pi Configuration: hostname `inday`, turn on SSH, SPI, I2C. Next: SSH from the PC to `inday.local`, then clone the repo, set up a venv and run the terminal chat on the Pi.
 - 2026-12-02 (pc): Parts from Core Electronics received; ready to start Phase 1 (assemble and boot).
 - 2026-12-02 (pc): Persona now lists what Inday can do right now (talk only: no reminders, notes, news/weather, web, or memory between sessions) and must not offer anything else; update the list as features land. [ignore] rule got clear signs (broadcast phrasing, addressed to someone else, one side of a call); works in testing. Phase 2 proper fix: orchestrator tells the brain whether speech came after the wake word or in the follow-up window.
