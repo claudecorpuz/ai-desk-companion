@@ -40,7 +40,7 @@ wake:
 
 tts:
   routes:                 # which engine speaks each language the brain tags
-    en: piper             #   piper = on the Pi, offline, free
+    en: azure             #   one voice for everything (the Alba/Blessica switch was too noticeable); piper = on the Pi, offline
     tl: azure             #   azure = Azure neural voice (same key as the ears)
     taglish: azure
   backup: piper           # if the chosen engine fails (no internet, quota), this one speaks
