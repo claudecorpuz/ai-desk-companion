@@ -26,3 +26,10 @@ def test_stt_engine_must_be_known():
 
     with pytest.raises(ValidationError):
         SttConfig(engine="google")
+
+
+def test_wake_threshold_must_be_between_0_and_1():
+    from companion.config import WakeConfig
+
+    with pytest.raises(ValidationError):
+        WakeConfig(threshold=1.5)

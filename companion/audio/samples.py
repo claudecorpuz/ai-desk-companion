@@ -20,3 +20,15 @@ def apply_volume(samples: np.ndarray, volume: float) -> np.ndarray:
 def to_channels(mono: np.ndarray, channels: int) -> np.ndarray:
     """Copy mono audio into every channel, e.g. for a 2-channel speaker."""
     return np.repeat(mono[:, np.newaxis], channels, axis=1)
+
+
+def tone(frequency: float, ms: int, sample_rate: int, volume: float = 0.3) -> np.ndarray:
+    """A short beep as 16-bit samples, faded in and out so it doesn't click."""
+    t = np.arange(sample_rate * ms // 1000) / sample_rate
+    wave = np.sin(2 * np.pi * frequency * t) * volume
+    fade = min(len(wave) // 4, sample_rate // 200)  # 5 ms
+    if fade:
+        ramp = np.linspace(0, 1, fade)
+        wave[:fade] *= ramp
+        wave[-fade:] *= ramp[::-1]
+    return (wave * 32767).astype(np.int16)

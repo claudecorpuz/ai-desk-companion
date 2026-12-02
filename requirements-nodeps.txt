@@ -1,0 +1,5 @@
+# Install with:  pip install --no-deps -r requirements-nodeps.txt
+# These packages list a dependency we can't install (tflite-runtime has no
+# Python 3.13 build), so we skip their dependency list and install what they
+# really need from requirements.txt instead. They run on onnxruntime.
+openwakeword==0.6.0

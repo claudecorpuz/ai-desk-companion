@@ -60,11 +60,17 @@ class SttConfig(StrictModel):
     fallback_model: Literal["tiny", "base", "small"] | None = "tiny"
 
 
+class WakeConfig(StrictModel):
+    model: str = "hey_jarvis"   # built-in test model until "hey Inday" is trained
+    threshold: float = Field(default=0.5, gt=0.0, lt=1.0)
+
+
 class AppConfig(StrictModel):
     brain: BrainConfig
     persona: PersonaConfig
     audio: AudioConfig
     stt: SttConfig
+    wake: WakeConfig
 
 
 def load_config(path: str | Path = "config.yaml") -> AppConfig:

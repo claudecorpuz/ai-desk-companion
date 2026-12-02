@@ -42,3 +42,13 @@ def test_wav_round_trip(tmp_path):
     loaded, rate = read_wav(path)
     assert rate == 16000
     assert loaded.tolist() == samples.tolist()
+
+
+def test_tone_has_the_right_length_and_fades():
+    from companion.audio.samples import tone
+
+    beep = tone(880, 100, 16000)
+    assert len(beep) == 1600
+    assert beep.dtype == np.int16
+    assert abs(int(beep[0])) < 100 and abs(int(beep[-1])) < 100  # faded, no click
+    assert np.abs(beep).max() > 9000  # but loud in the middle

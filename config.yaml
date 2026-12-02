@@ -33,3 +33,7 @@ stt:
   end_silence_ms: 1200    # this much quiet after talking means "done" (800 cut Claude off at natural pauses)
   silence_threshold: 430  # loudness (RMS) that counts as speech; raise it in a noisy room
   fallback_model: tiny    # local Whisper used if Azure fails (none to turn off)
+
+wake:
+  model: hey_jarvis       # openWakeWord model; built-in "hey jarvis" until "hey Inday" is trained (step 8)
+  threshold: 0.5          # 0 to 1: higher = fewer false wakes, but may miss you
