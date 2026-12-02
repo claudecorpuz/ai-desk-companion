@@ -5,12 +5,13 @@ from contextlib import aclosing
 from pathlib import Path
 
 import numpy as np
+from dotenv import load_dotenv
 
 from companion.audio.sounddevice_audio import SoundDeviceAudioIn
 from companion.audio.wavfile import read_wav
 from companion.config import SttConfig, load_config
 from companion.ears.base import SpeechToText
-from companion.ears.whisper_stt import WhisperSpeechToText
+from companion.ears.factory import make_stt
 
 SECONDS = 5
 
@@ -49,6 +50,8 @@ async def main() -> None:
     # Usage:
     #   python -m companion.ears [model] [language]                   talk into the mic
     #   python -m companion.ears [model] [language] <folder or .wav>  transcribe saved files
+    #   python -m companion.ears azure [language] ...                 use Azure Speech instead
+    load_dotenv()  # API keys from .env
     args = sys.argv[1:]
     words = [a for a in args if not is_audio_path(a)]
     paths = [a for a in args if is_audio_path(a)]
@@ -56,16 +59,20 @@ async def main() -> None:
     config = load_config()
     stt_config = config.stt
     overrides = {}
-    if len(words) > 0:
+    if words and words[0] == "azure":
+        overrides["engine"] = "azure"
+        words = [""] + words[1:]  # no model to choose for Azure
+    if len(words) > 0 and words[0]:
         overrides["model"] = words[0]
     if len(words) > 1:
         overrides["language"] = words[1]
     if overrides:
         stt_config = SttConfig.model_validate({**stt_config.model_dump(), **overrides})
 
-    print(f"Loading Whisper '{stt_config.model}' (language: {stt_config.language})...")
+    name = "Azure Speech" if stt_config.engine == "azure" else f"Whisper '{stt_config.model}'"
+    print(f"Loading {name} (language: {stt_config.language})...")
     start = time.perf_counter()
-    stt = WhisperSpeechToText(stt_config)
+    stt = make_stt(stt_config)
     print(f"Loaded in {time.perf_counter() - start:.1f}s")
 
     if paths:

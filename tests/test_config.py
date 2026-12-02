@@ -19,3 +19,10 @@ def test_typo_in_config_is_rejected(tmp_path):
     )
     with pytest.raises(ValidationError):
         load_config(bad)
+
+
+def test_stt_engine_must_be_known():
+    from companion.config import SttConfig
+
+    with pytest.raises(ValidationError):
+        SttConfig(engine="google")

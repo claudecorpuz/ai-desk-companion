@@ -36,6 +36,7 @@ class WhisperSpeechToText:
             language=language,
             beam_size=self.config.beam_size,
             vad_filter=True,
+            hotwords=" ".join(self.config.hint_words) or None,
         )
         text = " ".join(segment.text.strip() for segment in segments)
         return Transcript(text=text, language=info.language, seconds=time.perf_counter() - start)
