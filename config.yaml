@@ -31,5 +31,5 @@ stt:
   max_seconds: 15         # longest a request may run (protects the free Azure quota)
   start_timeout_s: 5      # give up if nobody starts talking within this time
   end_silence_ms: 800     # this much quiet after talking means "done"
-  silence_threshold: 500  # loudness (RMS) that counts as speech; raise it in a noisy room
+  silence_threshold: 430  # loudness (RMS) that counts as speech; raise it in a noisy room
   fallback_model: tiny    # local Whisper used if Azure fails (none to turn off)

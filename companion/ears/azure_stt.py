@@ -118,9 +118,9 @@ class AzureSpeechToText:
         async for frame in frames:
             stream.write(frame.astype(np.int16).tobytes())
             pushed += len(frame)
-            if detector.is_loud(frame):
-                stopped_at = time.perf_counter()
             local_done = detector.update(frame)
+            if detector.speaking:
+                stopped_at = time.perf_counter()
             if finished.is_set():
                 break
             if detector.elapsed_ms >= detector.max_ms:

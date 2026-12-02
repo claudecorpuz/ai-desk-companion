@@ -49,9 +49,10 @@ class WhisperSpeechToText:
         stopped_at = time.perf_counter()
         async for frame in frames:
             chunks.append(frame)
-            if detector.is_loud(frame):
+            done = detector.update(frame)
+            if detector.speaking:
                 stopped_at = time.perf_counter()
-            if detector.update(frame):
+            if done:
                 break
 
         audio = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.int16)

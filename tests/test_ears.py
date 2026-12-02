@@ -109,3 +109,18 @@ def test_backup_is_only_built_when_needed():
     stt = FallbackSpeechToText(CountingEngine(), make_backup)
     asyncio.run(stt.listen(mic(), RATE))
     assert built == []
+
+
+def test_single_loud_frames_are_not_speech():
+    # Spikes (a click, the fan) never two frames in a row: no speech, so give up
+    config = SttConfig(start_timeout_s=1)
+    spikes = frames(("loud", 1), ("quiet", 1)) * 10
+    count, detector = run_detector(config, spikes)
+    assert not detector.heard_speech
+
+
+def test_a_spike_after_talking_does_not_restart_the_wait():
+    config = SttConfig(end_silence_ms=800)
+    talk_then_spike = frames(("loud", 5), ("quiet", 4), ("loud", 1), ("quiet", 20))
+    count, _ = run_detector(config, talk_then_spike)
+    assert count == 5 + 10  # done 800 ms after the words, spike ignored

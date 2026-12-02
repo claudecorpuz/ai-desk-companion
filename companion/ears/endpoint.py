@@ -14,6 +14,9 @@ class EndOfSpeech:
     Feed it every frame with update(). It returns True once the speaker has been
     quiet for end_silence_ms after talking, nobody spoke within start_timeout_s,
     or max_seconds has passed.
+
+    A frame only counts as speech when it and the frame before it are both loud
+    (160 ms). Words last longer than that; clicks and fan spikes don't.
     """
 
     def __init__(self, config: SttConfig, sample_rate: int):
@@ -25,6 +28,8 @@ class EndOfSpeech:
         self.heard_speech = False
         self.elapsed_ms = 0
         self.quiet_ms = 0
+        self.was_loud = False
+        self.speaking = False  # did the latest frame count as speech?
 
     def is_loud(self, frame: np.ndarray) -> bool:
         return loudness(frame) >= self.threshold
@@ -32,7 +37,10 @@ class EndOfSpeech:
     def update(self, frame: np.ndarray) -> bool:
         frame_ms = len(frame) * 1000 / self.sample_rate
         self.elapsed_ms += frame_ms
-        if self.is_loud(frame):
+        loud = self.is_loud(frame)
+        self.speaking = loud and self.was_loud
+        self.was_loud = loud
+        if self.speaking:
             self.heard_speech = True
             self.quiet_ms = 0
         else:
