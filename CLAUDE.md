@@ -33,6 +33,8 @@ Later extensions (designed for, not built yet): smart home via Home Assistant (l
 - Mini Pan-Tilt Kit with micro servos; PiicoDev Servo Driver (4ch) + PiicoDev Adapter for Raspberry Pi + PiicoDev cable; Pi 4 15.3W PSU powers the servos via the driver's USB-C
 - Raspberry Pi Camera Module 3 (standard; includes Pi 5 FPC cable) + spare FPC cable
 
+Dev Pi (my build): hostname `acnc`, SSH `adrianclaude@acnc.local`; Raspberry Pi OS with Control Centre (replaces Raspberry Pi Configuration); SSH, SPI, I2C, VNC and serial console on; `/dev/i2c-1` and `/dev/spidev0.0` present. The robot is still called Inday; `inday.local` in the Architecture is the planned name for user-facing units.
+
 Open checks when parts arrive: whether the PiicoDev adapter covers pins 1–12; ReSpeaker speaker output works as Pi audio out (fallback: Adafruit USB speaker); verify screen pin map against the Waveshare wiki.
 
 ### Planned screen pin map (Waveshare demo defaults)
@@ -60,7 +62,8 @@ desk-companion/
 
 ## Phases
 0. Prepare (laptop): Console account + API key, GitHub repo, Python 3.11+, VS Code, Git; build the brain and chat in the terminal.
-1. Assemble and boot: cooler, SD, setup wizard (shared PC monitor/keyboard), enable SSH/SPI/I2C **← we are here**
+1. Assemble and boot: cooler, SD, setup wizard (shared PC monitor/keyboard), enable SSH/SPI/I2C (done 2 Dec 2026)
+Next: clone the repo on the Pi, venv, run the terminal chat there. **← we are here**
 2. Voice  3. Face  4. Head  5. Vision  6. Settings app (phone setup hotspot + QR, `inday.local`, pairing code) + memory
 
 Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMnseVf
@@ -78,6 +81,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-02 (pc): Back on PC from claude.ai chat. Phase 1 done: first boot OK; Control Centre has replaced Raspberry Pi Configuration; SSH, SPI, I2C on (VNC and serial console also on); hostname changed from `inday` to `acnc` (my initials), SSH `adrianclaude@acnc.local`; `/dev/i2c-1` and `/dev/spidev0.0` confirmed. Robot still called Inday. Next: clone repo on the Pi, venv, run the terminal chat.
 - 2026-12-02 (pc): Added `/switch-mobile` and `/switch-pc` skills for handing work between the PC and the claude.ai chat (see Sync rules).
 - 2026-12-02 (pc): Hardware setup moves to the claude.ai chat. Parts all received; visual check only (each part gets tested properly in its own phase). First boot: preloaded SD card + monitor using the Core Electronics leaflet, with Pi 5 changes: Active Cooler in place of the case step, monitor on HDMI0 (next to USB-C) plugged in before power, 27W PSU, camera/screen/ReSpeaker/servo driver left unplugged. Wizard: Australia/Sydney, Wi-Fi, run updates. Then Raspberry Pi Configuration: hostname `inday`, turn on SSH, SPI, I2C. Next: SSH from the PC to `inday.local`, then clone the repo, set up a venv and run the terminal chat on the Pi.
 - 2026-12-02 (pc): Parts from Core Electronics received; ready to start Phase 1 (assemble and boot).
