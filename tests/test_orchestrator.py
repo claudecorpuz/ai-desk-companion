@@ -89,9 +89,11 @@ class FakeBrain:
 class FakeMouth:
     def __init__(self):
         self.said = []
+        self.langs = []
 
-    async def synthesize(self, text):
+    async def synthesize(self, text, lang="en"):
         self.said.append(text)
+        self.langs.append(lang)
         return Speech(np.zeros(10, dtype=np.int16), 22050, 0.0)
 
 
@@ -114,6 +116,8 @@ def test_wake_then_reply_then_follow_up_then_back_to_idle():
 
     # Spoken sentence by sentence
     assert mouth.said == ["Okay lang!", "Ikaw?", "Half past three."]
+    # Each sentence carries the brain's language tag, so the router can pick the voice
+    assert mouth.langs == ["taglish", "taglish", "en"]
     # The brain was told how each line was heard
     assert brain.heard == ["(wake word) kumusta", "(follow-up) what's the time"]
     # The follow-up window uses the short timeout; after the wake word, the default

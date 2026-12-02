@@ -39,8 +39,13 @@ wake:
   threshold: 0.5          # 0 to 1: higher = fewer false wakes, but may miss you
 
 tts:
-  engine: piper           # text-to-speech engine (Azure for Tagalog comes in step 7)
-  voice: en_GB-alba-medium   # Piper voice (Claude picked it by ear); samples in data/voice-samples
+  routes:                 # which engine speaks each language the brain tags
+    en: piper             #   piper = on the Pi, offline, free
+    tl: azure             #   azure = Azure neural voice (same key as the ears)
+    taglish: azure
+  backup: piper           # if the chosen engine fails (no internet, quota), this one speaks
+  piper_voice: en_GB-alba-medium   # Claude picked it by ear; samples in data/voice-samples
+  azure_voice: fil-PH-BlessicaNeural  # Claude picked it by ear from 5 Azure voices
   voices_dir: data/voices # downloaded voices live here (git-ignored)
   speed: 1.0              # 0.5 (slow) to 2.0 (fast)
 

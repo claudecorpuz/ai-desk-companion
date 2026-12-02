@@ -9,7 +9,7 @@ from companion.ears.factory import make_stt
 from companion.ears.openwakeword_wake import OpenWakeWord
 from companion.events import (EventBus, Problem, ReplyDone, ReplySentence, StateChanged,
                               UserSaid, WakeHeard)
-from companion.mouth.piper_tts import PiperTextToSpeech
+from companion.mouth.factory import make_tts
 from companion.orchestrator import Orchestrator
 
 
@@ -38,7 +38,7 @@ async def main() -> None:
         wake=OpenWakeWord(config.wake),
         stt=make_stt(config.stt),
         brain=AnthropicBrain(config.brain, persona),
-        tts=PiperTextToSpeech(config.tts),
+        tts=make_tts(config.tts),
     )
     print(f"Ready. Say the wake word ('{config.wake.model}'). Ctrl+C to stop.")
     await orchestrator.run()

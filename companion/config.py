@@ -66,9 +66,14 @@ class WakeConfig(StrictModel):
 
 
 class TtsConfig(StrictModel):
-    engine: Literal["piper"] = "piper"
-    voice: str = "en_GB-alba-medium"   # Piper voice name
-    voices_dir: Path = Path("data/voices")     # downloaded voices (git-ignored)
+    # Which engine speaks each language the brain can tag
+    routes: dict[str, Literal["piper", "azure"]] = Field(
+        default_factory=lambda: {"en": "piper", "tl": "azure", "taglish": "azure"}
+    )
+    backup: Literal["piper", "azure"] = "piper"  # used when the chosen engine fails
+    piper_voice: str = "en_GB-alba-medium"
+    azure_voice: str = "fil-PH-BlessicaNeural"
+    voices_dir: Path = Path("data/voices")     # downloaded Piper voices (git-ignored)
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
 
 

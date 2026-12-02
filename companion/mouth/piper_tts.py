@@ -12,16 +12,16 @@ from companion.mouth.base import Speech
 
 class PiperTextToSpeech:
     def __init__(self, config: TtsConfig):
-        model = config.voices_dir / f"{config.voice}.onnx"
+        model = config.voices_dir / f"{config.piper_voice}.onnx"
         if not model.exists():
             # Voices are downloaded once (about 60 MB each) into the git-ignored data folder
             config.voices_dir.mkdir(parents=True, exist_ok=True)
-            download_voice(config.voice, config.voices_dir)
+            download_voice(config.piper_voice, config.voices_dir)
         self.voice = PiperVoice.load(model)
         # length_scale stretches time: 1.25 = slower. Our "speed" is the friendlier inverse.
         self.settings = SynthesisConfig(length_scale=1 / config.speed)
 
-    async def synthesize(self, text: str) -> Speech:
+    async def synthesize(self, text: str, lang: str = "en") -> Speech:
         # Piper keeps the CPU busy for a moment: run it on a worker thread
         return await asyncio.to_thread(self._synthesize_blocking, text)
 

@@ -1,38 +1,46 @@
 import asyncio
 import sys
 
+from dotenv import load_dotenv
+
 from companion.audio.sounddevice_audio import SoundDeviceAudioOut
-from companion.config import TtsConfig, load_config
-from companion.mouth.piper_tts import PiperTextToSpeech
+from companion.config import load_config
+from companion.mouth.factory import make_tts
 
 
 async def main() -> None:
     # Usage:
-    #   python -m companion.mouth "Hello Claude"                       say it with the config voice
-    #   python -m companion.mouth en_US-amy-medium "Hello Claude"      try another voice
-    #   python -m companion.mouth                                      type lines, Enter to hear them
-    args = sys.argv[1:]
+    #   python -m companion.mouth "Hello Claude"            English route (en)
+    #   python -m companion.mouth tl "Kumusta ka?"          Tagalog route
+    #   python -m companion.mouth taglish "Uy, tapos na?"   Taglish route
+    #   python -m companion.mouth                           type lines; start with tl: or taglish:
+    load_dotenv()
     config = load_config()
-    tts_config = config.tts
-    if args and "-" in args[0] and "_" in args[0] and " " not in args[0]:
-        tts_config = TtsConfig.model_validate({**tts_config.model_dump(), "voice": args[0]})
-        args = args[1:]
+    args = sys.argv[1:]
+    lang = "en"
+    if args and args[0] in config.tts.routes:
+        lang, args = args[0], args[1:]
 
-    print(f"Loading voice '{tts_config.voice}'...")
-    tts = PiperTextToSpeech(tts_config)
+    print(f"Loading voices {sorted(set(config.tts.routes.values()))}...")
+    tts = make_tts(config.tts)
     speaker = SoundDeviceAudioOut(config.audio)
 
-    async def say(text: str) -> None:
-        speech = await tts.synthesize(text)
-        print(f"  ({len(speech.samples) / speech.sample_rate:.1f}s of speech, "
-              f"made in {speech.seconds:.2f}s at {speech.sample_rate} Hz)")
+    async def say(text: str, lang: str) -> None:
+        speech = await tts.synthesize(text, lang)
+        seconds = len(speech.samples) / speech.sample_rate
+        print(f"  [{lang} -> {config.tts.routes.get(lang)}] {seconds:.1f}s of speech, "
+              f"made in {speech.seconds:.2f}s at {speech.sample_rate} Hz")
         await speaker.play(speech.samples, speech.sample_rate)
 
     if args:
-        await say(" ".join(args))
+        await say(" ".join(args), lang)
         return
-    while (line := input("\nType something for Inday to say (Enter on its own to quit): ").strip()):
-        await say(line)
+    while line := input("Type a line (start with tl: or taglish:, Enter alone quits): ").strip():
+        prefix, colon, rest = line.partition(":")
+        if colon and prefix in config.tts.routes:
+            await say(rest.strip(), prefix)
+        else:
+            await say(line, "en")
 
 
 if __name__ == "__main__":

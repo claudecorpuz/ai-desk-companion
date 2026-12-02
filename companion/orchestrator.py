@@ -94,7 +94,7 @@ class Orchestrator:
 
         tags = TagSplitter(self.config.persona.moods, self.config.persona.langs)
         splitter = SentenceSplitter()
-        sentences: asyncio.Queue[str | None] = asyncio.Queue()
+        sentences: asyncio.Queue[tuple[str, str] | None] = asyncio.Queue()
         speeches: asyncio.Queue[Speech | None] = asyncio.Queue()
         # An assembly line: the brain writes sentences, one worker turns them into
         # audio, another plays it. Sentence 2 is being made while sentence 1 plays.
@@ -109,7 +109,7 @@ class Orchestrator:
             nonlocal spoken
             for sentence in sentence_list:
                 self.bus.publish(ReplySentence(sentence, tags.tag.mood, tags.tag.lang))
-                sentences.put_nowait(sentence)
+                sentences.put_nowait((sentence, tags.tag.lang))
                 spoken += 1
 
         try:
@@ -122,7 +122,7 @@ class Orchestrator:
             self.bus.publish(Problem("brain", str(error)))
             self.history.pop()  # forget the question we couldn't answer
             if spoken == 0:
-                sentences.put_nowait(SORRY)
+                sentences.put_nowait((SORRY, "en"))
         finally:
             await sentences.put(None)  # tell the workers there's nothing more
             await asyncio.gather(*workers)
@@ -135,9 +135,10 @@ class Orchestrator:
         return spoken > 0 and not (tag and tag.ignore)
 
     async def _synthesize_worker(self, sentences: asyncio.Queue, speeches: asyncio.Queue) -> None:
-        while (sentence := await sentences.get()) is not None:
+        while (item := await sentences.get()) is not None:
+            sentence, lang = item
             try:
-                await speeches.put(await self.tts.synthesize(sentence))
+                await speeches.put(await self.tts.synthesize(sentence, lang))
             except Exception as error:
                 self.bus.publish(Problem("mouth", str(error)))
         await speeches.put(None)
