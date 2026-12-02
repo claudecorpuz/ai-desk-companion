@@ -26,11 +26,16 @@ async def record(mic: SoundDeviceAudioIn, frame_ms: int) -> np.ndarray:
 async def main() -> None:
     config = load_config()
     stt_config = config.stt
+    overrides = {}
     if len(sys.argv) > 1:
-        # Try another model without editing config: python -m companion.ears small
-        stt_config = SttConfig.model_validate({**stt_config.model_dump(), "model": sys.argv[1]})
+        overrides["model"] = sys.argv[1]
+    if len(sys.argv) > 2:
+        overrides["language"] = sys.argv[2]
+    if overrides:
+        # Try another model or language without editing config: python -m companion.ears small tl
+        stt_config = SttConfig.model_validate({**stt_config.model_dump(), **overrides})
 
-    print(f"Loading Whisper '{stt_config.model}'...")
+    print(f"Loading Whisper '{stt_config.model}' (language: {stt_config.language})...")
     start = time.perf_counter()
     stt = WhisperSpeechToText(stt_config)
     print(f"Loaded in {time.perf_counter() - start:.1f}s")
