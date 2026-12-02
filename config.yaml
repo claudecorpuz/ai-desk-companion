@@ -23,7 +23,7 @@ audio:
 stt:
   engine: azure           # azure (Azure Speech, needs .env keys) | faster_whisper (on this device)
   model: base             # tiny | base | small: bigger is more accurate but slower
-  language: auto          # auto | en | tl: auto lets Whisper detect it
+  language: tl            # tl | en | auto. tl: Azure's Filipino model also handles English (5/5 in tests); auto picks ONE language from the first second, which broke Taglish starting in English
   compute_type: int8      # int8 is fastest on the Pi's CPU
   beam_size: 1            # 1 is fastest; higher tries more guesses and picks the best
   threads: 4              # Pi 5 has 4 CPU cores
