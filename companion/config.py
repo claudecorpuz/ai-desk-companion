@@ -61,7 +61,8 @@ class SttConfig(StrictModel):
 
 
 class WakeConfig(StrictModel):
-    model: str = "hey_jarvis"   # built-in test model until "hey Inday" is trained
+    # A built-in model name (e.g. "hey_jarvis") or the path to a trained .onnx file
+    model: str = "hey_jarvis"
     threshold: float = Field(default=0.5, gt=0.0, lt=1.0)
 
 

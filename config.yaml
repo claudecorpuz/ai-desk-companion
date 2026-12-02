@@ -35,7 +35,7 @@ stt:
   fallback_model: tiny    # local Whisper used if Azure fails (none to turn off)
 
 wake:
-  model: hey_jarvis       # openWakeWord model; built-in "hey jarvis" until "hey Inday" is trained (step 8)
+  model: hey_jarvis       # built-in name, or a trained file like data/wakeword/hey_inday.onnx (step 8)
   threshold: 0.5          # 0 to 1: higher = fewer false wakes, but may miss you
 
 tts:

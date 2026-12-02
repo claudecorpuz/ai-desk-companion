@@ -124,3 +124,20 @@ def test_a_spike_after_talking_does_not_restart_the_wait():
     talk_then_spike = frames(("loud", 5), ("quiet", 4), ("loud", 1), ("quiet", 20))
     count, _ = run_detector(config, talk_then_spike)
     assert count == 5 + 10  # done 800 ms after the words, spike ignored
+
+
+def test_wake_model_can_be_a_name_or_a_file():
+    from companion.ears.openwakeword_wake import is_model_file
+
+    assert not is_model_file("hey_jarvis")
+    assert is_model_file("data/wakeword/hey_inday.onnx")
+
+
+def test_missing_wake_model_file_gives_a_clear_error(tmp_path):
+    import pytest
+
+    from companion.config import WakeConfig
+    from companion.ears.openwakeword_wake import OpenWakeWord
+
+    with pytest.raises(FileNotFoundError, match="not found"):
+        OpenWakeWord(WakeConfig(model=str(tmp_path / "nope.onnx")))
