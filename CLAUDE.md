@@ -32,6 +32,7 @@ Later extensions (designed for, not built yet): smart home via Home Assistant (l
 - Waveshare 1.28" Round LCD with Touch, 240x240, GC9A01 (SPI) + CST816S touch (I2C); 20cm F/F jumper wires
 - Mini Pan-Tilt Kit with micro servos; PiicoDev Servo Driver (4ch) + PiicoDev Adapter for Raspberry Pi + PiicoDev cable; Pi 4 15.3W PSU powers the servos via the driver's USB-C
 - Raspberry Pi Camera Module 3 (standard; includes Pi 5 FPC cable) + spare FPC cable
+- **Not in the order, needed:** USB-A to USB-C *data* cable (not charge-only) for ReSpeaker → Pi; using a spare from home. Short (≤30cm) suits the enclosure. Add to `hardware/bom.md`.
 
 Dev Pi (my build): hostname `acnc`, SSH `adrianclaude@acnc.local`; Raspberry Pi OS with Control Centre (replaces Raspberry Pi Configuration); SSH, SPI, I2C, VNC and serial console on; `/dev/i2c-1` and `/dev/spidev0.0` present. The robot is still called Inday; `inday.local` in the Architecture is the planned name for user-facing units.
 
@@ -81,6 +82,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-02 (pc): The ReSpeaker Lite package has no USB cable and none was ordered. Needs a USB-A to USB-C data cable (not charge-only) to the Pi; using a spare from home. Add it to the BOM so copies for friends include one.
 - 2026-12-02 (pc): Inday's brain runs on the Pi: repo cloned to `~/ai-desk-companion` (repo is public, so keep personal details out), venv on Python 3.13.5 (PC is 3.12), `.env` created on the Pi with `chmod 600`, 9/9 tests pass, terminal chat replies with mood/lang tags. Next: Phase 2 (Voice).
 - 2026-12-02 (pc): Back on PC from claude.ai chat. Phase 1 done: first boot OK; Control Centre has replaced Raspberry Pi Configuration; SSH, SPI, I2C on (VNC and serial console also on); hostname changed from `inday` to `acnc` (my initials), SSH `adrianclaude@acnc.local`; `/dev/i2c-1` and `/dev/spidev0.0` confirmed. Robot still called Inday. Next: clone repo on the Pi, venv, run the terminal chat.
 - 2026-12-02 (pc): Added `/switch-mobile` and `/switch-pc` skills for handing work between the PC and the claude.ai chat (see Sync rules).
