@@ -32,3 +32,13 @@ def test_volume_keeps_16_bit():
 def test_to_channels_copies_mono():
     mono = np.array([1, 2], dtype=np.int16)
     assert to_channels(mono, 2).tolist() == [[1, 1], [2, 2]]
+
+def test_wav_round_trip(tmp_path):
+    from companion.audio.wavfile import read_wav, write_wav
+
+    samples = np.array([0, 1000, -1000, 32767, -32768], dtype=np.int16)
+    path = tmp_path / "sub" / "clip.wav"
+    write_wav(path, samples, 16000)
+    loaded, rate = read_wav(path)
+    assert rate == 16000
+    assert loaded.tolist() == samples.tolist()

@@ -2,14 +2,29 @@ import asyncio
 import sys
 import time
 from contextlib import aclosing
+from pathlib import Path
 
 import numpy as np
 
 from companion.audio.sounddevice_audio import SoundDeviceAudioIn
+from companion.audio.wavfile import read_wav
 from companion.config import SttConfig, load_config
+from companion.ears.base import SpeechToText
 from companion.ears.whisper_stt import WhisperSpeechToText
 
 SECONDS = 5
+
+
+def is_audio_path(arg: str) -> bool:
+    return arg.lower().endswith(".wav") or Path(arg).is_dir()
+
+
+def wav_files(paths: list[str]) -> list[Path]:
+    """Expand folders into the .wav files inside them, sorted by name."""
+    files: list[Path] = []
+    for p in map(Path, paths):
+        files.extend(sorted(p.glob("*.wav")) if p.is_dir() else [p])
+    return files
 
 
 async def record(mic: SoundDeviceAudioIn, frame_ms: int) -> np.ndarray:
@@ -23,22 +38,39 @@ async def record(mic: SoundDeviceAudioIn, frame_ms: int) -> np.ndarray:
     return np.concatenate(chunks)
 
 
+async def transcribe_files(stt: SpeechToText, files: list[Path]) -> None:
+    for file in files:
+        samples, sample_rate = read_wav(file)
+        result = await stt.transcribe(samples, sample_rate)
+        print(f"{file.name}: [{result.language}, {result.seconds:.1f}s] {result.text}")
+
+
 async def main() -> None:
+    # Usage:
+    #   python -m companion.ears [model] [language]                   talk into the mic
+    #   python -m companion.ears [model] [language] <folder or .wav>  transcribe saved files
+    args = sys.argv[1:]
+    words = [a for a in args if not is_audio_path(a)]
+    paths = [a for a in args if is_audio_path(a)]
+
     config = load_config()
     stt_config = config.stt
     overrides = {}
-    if len(sys.argv) > 1:
-        overrides["model"] = sys.argv[1]
-    if len(sys.argv) > 2:
-        overrides["language"] = sys.argv[2]
+    if len(words) > 0:
+        overrides["model"] = words[0]
+    if len(words) > 1:
+        overrides["language"] = words[1]
     if overrides:
-        # Try another model or language without editing config: python -m companion.ears small tl
         stt_config = SttConfig.model_validate({**stt_config.model_dump(), **overrides})
 
     print(f"Loading Whisper '{stt_config.model}' (language: {stt_config.language})...")
     start = time.perf_counter()
     stt = WhisperSpeechToText(stt_config)
     print(f"Loaded in {time.perf_counter() - start:.1f}s")
+
+    if paths:
+        await transcribe_files(stt, wav_files(paths))
+        return
 
     mic = SoundDeviceAudioIn(config.audio)
     while input(f"\nPress Enter, then talk for {SECONDS}s (q to quit): ").strip().lower() != "q":

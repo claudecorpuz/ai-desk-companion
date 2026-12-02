@@ -47,7 +47,7 @@ class AudioConfig(StrictModel):
 
 class SttConfig(StrictModel):
     engine: Literal["faster_whisper"] = "faster_whisper"
-    model: Literal["tiny", "base", "small", "medium"] = "base"
+    model: Literal["tiny", "base", "small", "medium", "large-v3-turbo"] = "base"
     language: Literal["auto", "en", "tl"] = "auto"
     compute_type: Literal["int8", "float32"] = "int8"
     beam_size: int = Field(default=1, ge=1, le=10)
