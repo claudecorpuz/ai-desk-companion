@@ -63,8 +63,8 @@ desk-companion/
 ## Phases
 0. Prepare (laptop): Console account + API key, GitHub repo, Python 3.11+, VS Code, Git; build the brain and chat in the terminal.
 1. Assemble and boot: cooler, SD, setup wizard (shared PC monitor/keyboard), enable SSH/SPI/I2C (done 2 Dec 2026)
-Next: clone the repo on the Pi, venv, run the terminal chat there. **← we are here**
-2. Voice  3. Face  4. Head  5. Vision  6. Settings app (phone setup hotspot + QR, `inday.local`, pairing code) + memory
+   Brain runs on the Pi: repo cloned to `~/ai-desk-companion`, venv, tests pass, terminal chat works (2 Dec 2026).
+2. Voice **← we are here**  3. Face  4. Head  5. Vision  6. Settings app (phone setup hotspot + QR, `inday.local`, pairing code) + memory
 
 Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMnseVf
 
@@ -81,6 +81,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-02 (pc): Inday's brain runs on the Pi: repo cloned to `~/ai-desk-companion` (repo is public, so keep personal details out), venv on Python 3.13.5 (PC is 3.12), `.env` created on the Pi with `chmod 600`, 9/9 tests pass, terminal chat replies with mood/lang tags. Next: Phase 2 (Voice).
 - 2026-12-02 (pc): Back on PC from claude.ai chat. Phase 1 done: first boot OK; Control Centre has replaced Raspberry Pi Configuration; SSH, SPI, I2C on (VNC and serial console also on); hostname changed from `inday` to `acnc` (my initials), SSH `adrianclaude@acnc.local`; `/dev/i2c-1` and `/dev/spidev0.0` confirmed. Robot still called Inday. Next: clone repo on the Pi, venv, run the terminal chat.
 - 2026-12-02 (pc): Added `/switch-mobile` and `/switch-pc` skills for handing work between the PC and the claude.ai chat (see Sync rules).
 - 2026-12-02 (pc): Hardware setup moves to the claude.ai chat. Parts all received; visual check only (each part gets tested properly in its own phase). First boot: preloaded SD card + monitor using the Core Electronics leaflet, with Pi 5 changes: Active Cooler in place of the case step, monitor on HDMI0 (next to USB-C) plugged in before power, 27W PSU, camera/screen/ReSpeaker/servo driver left unplugged. Wizard: Australia/Sydney, Wi-Fi, run updates. Then Raspberry Pi Configuration: hostname `inday`, turn on SSH, SPI, I2C. Next: SSH from the PC to `inday.local`, then clone the repo, set up a venv and run the terminal chat on the Pi.
