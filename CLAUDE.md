@@ -66,7 +66,7 @@ desk-companion/
 0. Prepare (laptop): Console account + API key, GitHub repo, Python 3.11+, VS Code, Git; build the brain and chat in the terminal.
 1. Assemble and boot: cooler, SD, setup wizard (shared PC monitor/keyboard), enable SSH/SPI/I2C (done 2 Dec 2026)
    Brain runs on the Pi: repo cloned to `~/ai-desk-companion`, venv, tests pass, terminal chat works (2 Dec 2026).
-2. Voice **← we are here** (steps 1–3 done; next step 4 wake word)  3. Face  4. Head  5. Vision  6. Settings app (phone setup hotspot + QR, `inday.local`, pairing code) + memory
+2. Voice **← we are here** (steps 1–4 done; next step 5 Piper English voice)  3. Face  4. Head  5. Vision  6. Settings app (phone setup hotspot + QR, `inday.local`, pairing code) + memory
 
 Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMnseVf
 Build log & command runbook (every step and command done so far): https://claude.ai/artifact/Vswk7radGdr9oa4KhmXNyB
@@ -84,6 +84,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-03 (pc): Phase 2 step 4 done: wake word. openWakeWord `hey_jarvis` (onnx) on the Pi woke every time (scores 0.69–0.97, threshold 0.5 kept), no false wakes from normal talk or a YouTube video without the wake word. After the wake word Inday beeps (880 Hz) and streams the request to Azure; Azure never hears the wake word itself. Seen: with a YouTube video playing after the wake word, Inday transcribed the video's conversation for 12 s (until speech stopped / 15 s cap). Handling that is for step 6 (orchestrator) and the persona's [ignore] rule.
 - 2026-12-03 (pc): openWakeWord 0.6.0 lists `tflite-runtime` on Linux, which has no Python 3.13 build (only up to 3.11), so a plain pip install fails on the Pi. Fix: it runs on onnxruntime (`inference_framework="onnx"`). Install is now two steps: `pip install -r requirements.txt` then `pip install --no-deps -r requirements-nodeps.txt` (openwakeword only; its real deps onnxruntime, scipy, scikit-learn, tqdm, requests are pinned in requirements.txt). About 1 ms per 80 ms frame on the PC.
 - 2026-12-02 (pc): Phase 2 step 3 done: streaming speech-to-text. `SpeechToText.listen(frames)` streams live mic chunks to Azure; text ~1–1.5 s after you stop. Lessons from live tests on the Pi: Azure `auto` picks ONE language from the first second, so Taglish starting in English broke ("kumusta" → "Comma Star"); `language: tl` (fil-PH only) handles English too (5/5 on test WAVs, faster), so it's the default. Room noise ~200 RMS with fan spikes to ~600, voice ~900 at arm's length; `silence_threshold: 430` from `python -m companion.audio levels`; speech needs 2 loud frames in a row (ignores clicks/fan spikes). `end_silence_ms` 800 cut Claude off at natural pauses, now 1200. Hint words: Inday, Adrian, Claude, Corpuz ("Inday" alone can still become "Hintay"/"Hyundai"; the wake word handles it in real use). Whisper `tiny` fallback is English-only (forced `en`) and kicks in on Azure errors (tested with a bad key).
 - 2026-12-02 (pc): Back on PC from claude.ai chat. Nothing changed while away. Decision: Claude Code writes step 3f (streaming) and explains it afterwards. Next: step 3f.
