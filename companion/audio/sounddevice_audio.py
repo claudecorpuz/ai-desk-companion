@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 import numpy as np
 import sounddevice as sd
 
-from companion.audio.samples import apply_volume, frame_samples, pick_channel, to_channels
+from companion.audio.samples import apply_volume, frame_samples, pick_channel, resample, to_channels
 from companion.config import AudioConfig
 
 
@@ -52,5 +52,12 @@ class SoundDeviceAudioOut:
     def _play_blocking(self, samples: np.ndarray, sample_rate: int) -> None:
         device = sd.query_devices(self.config.output_device, "output")
         channels = device["max_output_channels"]
+        try:
+            sd.check_output_settings(device=self.config.output_device, channels=channels,
+                                     dtype="int16", samplerate=sample_rate)
+        except sd.PortAudioError:
+            # The speaker can't play this rate (e.g. Piper's 22050 Hz): convert to its own rate
+            device_rate = int(device["default_samplerate"])
+            samples, sample_rate = resample(samples, sample_rate, device_rate), device_rate
         sd.play(to_channels(samples, channels), sample_rate,
                 device=self.config.output_device, blocking=True)

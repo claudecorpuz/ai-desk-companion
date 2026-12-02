@@ -6,6 +6,7 @@ pytest==9.2.0
 numpy==2.5.5
 sounddevice==0.5.6
 faster-whisper==1.2.1
+piper-tts==1.8.0
 azure-cognitiveservices-speech==1.53.1
 # openWakeWord's dependencies, minus tflite-runtime (no Python 3.13 build).
 # openWakeWord itself is in requirements-nodeps.txt.

@@ -65,12 +65,20 @@ class WakeConfig(StrictModel):
     threshold: float = Field(default=0.5, gt=0.0, lt=1.0)
 
 
+class TtsConfig(StrictModel):
+    engine: Literal["piper"] = "piper"
+    voice: str = "en_GB-alba-medium"   # Piper voice name
+    voices_dir: Path = Path("data/voices")     # downloaded voices (git-ignored)
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)
+
+
 class AppConfig(StrictModel):
     brain: BrainConfig
     persona: PersonaConfig
     audio: AudioConfig
     stt: SttConfig
     wake: WakeConfig
+    tts: TtsConfig
 
 
 def load_config(path: str | Path = "config.yaml") -> AppConfig:

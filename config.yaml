@@ -37,3 +37,9 @@ stt:
 wake:
   model: hey_jarvis       # openWakeWord model; built-in "hey jarvis" until "hey Inday" is trained (step 8)
   threshold: 0.5          # 0 to 1: higher = fewer false wakes, but may miss you
+
+tts:
+  engine: piper           # text-to-speech engine (Azure for Tagalog comes in step 7)
+  voice: en_GB-alba-medium   # Piper voice (Claude picked it by ear); samples in data/voice-samples
+  voices_dir: data/voices # downloaded voices live here (git-ignored)
+  speed: 1.0              # 0.5 (slow) to 2.0 (fast)

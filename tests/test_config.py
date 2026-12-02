@@ -33,3 +33,10 @@ def test_wake_threshold_must_be_between_0_and_1():
 
     with pytest.raises(ValidationError):
         WakeConfig(threshold=1.5)
+
+
+def test_tts_speed_is_limited():
+    from companion.config import TtsConfig
+
+    with pytest.raises(ValidationError):
+        TtsConfig(speed=5)

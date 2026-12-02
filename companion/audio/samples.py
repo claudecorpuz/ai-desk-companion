@@ -32,3 +32,16 @@ def tone(frequency: float, ms: int, sample_rate: int, volume: float = 0.3) -> np
         wave[:fade] *= ramp
         wave[-fade:] *= ramp[::-1]
     return (wave * 32767).astype(np.int16)
+
+
+def resample(samples: np.ndarray, from_rate: int, to_rate: int) -> np.ndarray:
+    """Convert audio to another sample rate, e.g. Piper's 22050 Hz to a speaker's 48000 Hz."""
+    if from_rate == to_rate:
+        return samples
+    from math import gcd
+
+    from scipy.signal import resample_poly
+
+    g = gcd(from_rate, to_rate)
+    converted = resample_poly(samples.astype(np.float32), to_rate // g, from_rate // g)
+    return np.clip(converted, -32768, 32767).astype(np.int16)

@@ -52,3 +52,13 @@ def test_tone_has_the_right_length_and_fades():
     assert beep.dtype == np.int16
     assert abs(int(beep[0])) < 100 and abs(int(beep[-1])) < 100  # faded, no click
     assert np.abs(beep).max() > 9000  # but loud in the middle
+
+
+def test_resample_changes_length_by_the_rate_ratio():
+    from companion.audio.samples import resample, tone
+
+    beep = tone(440, 1000, 22050)  # 1 second at 22050 Hz
+    converted = resample(beep, 22050, 48000)
+    assert len(converted) == 48000
+    assert converted.dtype == np.int16
+    assert resample(beep, 22050, 22050) is beep  # same rate: untouched
