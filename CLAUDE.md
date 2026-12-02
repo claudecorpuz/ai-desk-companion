@@ -68,6 +68,7 @@ desk-companion/
 2. Voice **← we are here**  3. Face  4. Head  5. Vision  6. Settings app (phone setup hotspot + QR, `inday.local`, pairing code) + memory
 
 Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMnseVf
+Build log & command runbook (every step and command done so far): https://claude.ai/artifact/Vswk7radGdr9oa4KhmXNyB
 
 ## Future miniaturisation and reproducibility
 Not being built now, but code and docs must not block it. Once v1 works, I may make smaller copies for friends or even retail.
@@ -82,6 +83,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-02 (pc): Build log & command runbook published (first boot, SSH, brain on the Pi, ReSpeaker tests, cheat sheet, troubleshooting): https://claude.ai/artifact/Vswk7radGdr9oa4KhmXNyB. Keep it updated as steps are done.
 - 2026-12-02 (pc): Phase 2 step 1 done: ReSpeaker Lite works for both mic and speaker (open check closed). ALSA name `Lite` (use `plughw:CARD=Lite,DEV=0`, by name not card number); 16 kHz 2-channel recording and playback are clear. It has no mixer controls (`alsamixer` shows none), so volume will be a `config.yaml` setting applied in software by the audio driver.
 - 2026-12-02 (pc): The ReSpeaker Lite package has no USB cable and none was ordered. Needs a USB-A to USB-C data cable (not charge-only) to the Pi; using a spare from home. Add it to the BOM so copies for friends include one.
 - 2026-12-02 (pc): Inday's brain runs on the Pi: repo cloned to `~/ai-desk-companion` (repo is public, so keep personal details out), venv on Python 3.13.5 (PC is 3.12), `.env` created on the Pi with `chmod 600`, 9/9 tests pass, terminal chat replies with mood/lang tags. Next: Phase 2 (Voice).
