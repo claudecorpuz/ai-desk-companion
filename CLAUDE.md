@@ -36,7 +36,7 @@ Later extensions (designed for, not built yet): smart home via Home Assistant (l
 
 Dev Pi (my build): hostname `acnc`, SSH `adrianclaude@acnc.local`; Raspberry Pi OS with Control Centre (replaces Raspberry Pi Configuration); SSH, SPI, I2C, VNC and serial console on; `/dev/i2c-1` and `/dev/spidev0.0` present. The robot is still called Inday; `inday.local` in the Architecture is the planned name for user-facing units.
 
-Open checks when parts arrive: whether the PiicoDev adapter covers pins 1–12; ReSpeaker speaker output works as Pi audio out (fallback: Adafruit USB speaker); verify screen pin map against the Waveshare wiki.
+Open checks when parts arrive: whether the PiicoDev adapter covers pins 1–12; ~~ReSpeaker speaker output works as Pi audio out~~ (confirmed 2 Dec 2026: ALSA card name `Lite`, record and playback OK); verify screen pin map against the Waveshare wiki.
 
 ### Planned screen pin map (Waveshare demo defaults)
 VCC→3.3V (pin 1), GND→pin 6, DIN→GPIO10 (19), CLK→GPIO11 (23), CS→GPIO8 (24), DC→GPIO25 (22), RST→GPIO27 (13), BL→GPIO18 (12), TP_SDA→GPIO2 (3), TP_SCL→GPIO3 (5), TP_INT→GPIO4 (7), TP_RST→GPIO17 (11).
@@ -82,6 +82,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-02 (pc): Phase 2 step 1 done: ReSpeaker Lite works for both mic and speaker (open check closed). ALSA name `Lite` (use `plughw:CARD=Lite,DEV=0`, by name not card number); 16 kHz 2-channel recording and playback are clear. It has no mixer controls (`alsamixer` shows none), so volume will be a `config.yaml` setting applied in software by the audio driver.
 - 2026-12-02 (pc): The ReSpeaker Lite package has no USB cable and none was ordered. Needs a USB-A to USB-C data cable (not charge-only) to the Pi; using a spare from home. Add it to the BOM so copies for friends include one.
 - 2026-12-02 (pc): Inday's brain runs on the Pi: repo cloned to `~/ai-desk-companion` (repo is public, so keep personal details out), venv on Python 3.13.5 (PC is 3.12), `.env` created on the Pi with `chmod 600`, 9/9 tests pass, terminal chat replies with mood/lang tags. Next: Phase 2 (Voice).
 - 2026-12-02 (pc): Back on PC from claude.ai chat. Phase 1 done: first boot OK; Control Centre has replaced Raspberry Pi Configuration; SSH, SPI, I2C on (VNC and serial console also on); hostname changed from `inday` to `acnc` (my initials), SSH `adrianclaude@acnc.local`; `/dev/i2c-1` and `/dev/spidev0.0` confirmed. Robot still called Inday. Next: clone repo on the Pi, venv, run the terminal chat.
