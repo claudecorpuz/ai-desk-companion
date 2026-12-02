@@ -18,9 +18,11 @@ class SpeechToText(Protocol):
         """Turn a finished recording (mono 16-bit) into text."""
         ...
 
-    async def listen(self, frames: AsyncIterator[np.ndarray], sample_rate: int) -> Transcript:
+    async def listen(self, frames: AsyncIterator[np.ndarray], sample_rate: int,
+                     start_timeout_s: float | None = None) -> Transcript:
         """Take live mic frames (from AudioIn) until the speaker stops, then return the text.
 
-        Stops after stt.max_seconds at most, or stt.start_timeout_s if nobody speaks.
+        Stops after stt.max_seconds at most, or after start_timeout_s (default:
+        stt.start_timeout_s) if nobody speaks.
         """
         ...

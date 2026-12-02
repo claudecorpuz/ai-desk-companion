@@ -19,11 +19,11 @@ class EndOfSpeech:
     (160 ms). Words last longer than that; clicks and fan spikes don't.
     """
 
-    def __init__(self, config: SttConfig, sample_rate: int):
+    def __init__(self, config: SttConfig, sample_rate: int, start_timeout_s: float | None = None):
         self.sample_rate = sample_rate
         self.threshold = config.silence_threshold
         self.end_silence_ms = config.end_silence_ms
-        self.start_timeout_ms = config.start_timeout_s * 1000
+        self.start_timeout_ms = (start_timeout_s or config.start_timeout_s) * 1000
         self.max_ms = config.max_seconds * 1000
         self.heard_speech = False
         self.elapsed_ms = 0

@@ -71,7 +71,7 @@ def test_file_audio_in_adds_silence_and_keeps_frame_size():
 class BrokenEngine:
     """Hears two frames, then fails like Azure without internet."""
 
-    async def listen(self, frame_iter, sample_rate):
+    async def listen(self, frame_iter, sample_rate, start_timeout_s=None):
         count = 0
         async for _ in frame_iter:
             count += 1
@@ -80,7 +80,7 @@ class BrokenEngine:
 
 
 class CountingEngine:
-    async def listen(self, frame_iter, sample_rate):
+    async def listen(self, frame_iter, sample_rate, start_timeout_s=None):
         heard = [f async for f in frame_iter]
         return Transcript(text=f"{len(heard)} frames", language="en", seconds=0.0)
 

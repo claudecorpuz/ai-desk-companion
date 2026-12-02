@@ -18,7 +18,7 @@ audio:
   channels: 2             # the ReSpeaker Lite records 2 channels
   use_channel: 0          # which channel Inday listens to (0 = first)
   frame_ms: 80            # mic chunk size; openWakeWord wants 80 ms
-  volume: 0.5             # 0.0 (silent) to 1.0 (full); applied in software
+  volume: 0.1             # 0.0 (silent) to 1.0 (full); applied in software (0.1 suits the desk, set by ear)
 
 stt:
   engine: azure           # azure (Azure Speech, needs .env keys) | faster_whisper (on this device)
@@ -43,3 +43,7 @@ tts:
   voice: en_GB-alba-medium   # Piper voice (Claude picked it by ear); samples in data/voice-samples
   voices_dir: data/voices # downloaded voices live here (git-ignored)
   speed: 1.0              # 0.5 (slow) to 2.0 (fast)
+
+conversation:
+  follow_up_seconds: 5    # after Inday speaks, listen this long without the wake word (0 = off)
+  beep: true              # beep after the wake word

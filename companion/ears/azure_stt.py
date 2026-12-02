@@ -93,7 +93,8 @@ class AzureSpeechToText:
             result, time.perf_counter() - start, len(samples) / sample_rate
         )
 
-    async def listen(self, frames: AsyncIterator[np.ndarray], sample_rate: int) -> Transcript:
+    async def listen(self, frames: AsyncIterator[np.ndarray], sample_rate: int,
+                     start_timeout_s: float | None = None) -> Transcript:
         loop = asyncio.get_running_loop()
         stream, recognizer = self._make_recognizer(sample_rate)
 
@@ -112,7 +113,7 @@ class AzureSpeechToText:
 
         # Our own detector only enforces max_seconds / "nobody spoke" and timestamps
         # your last loud frame, so we can measure the delay you actually feel
-        detector = EndOfSpeech(self.config, sample_rate)
+        detector = EndOfSpeech(self.config, sample_rate, start_timeout_s)
         stopped_at = time.perf_counter()
         pushed = 0
         async for frame in frames:

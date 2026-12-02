@@ -1,0 +1,69 @@
+from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass
+from enum import Enum
+
+
+class State(Enum):
+    IDLE = "idle"            # waiting for the wake word
+    LISTENING = "listening"  # streaming what you say to speech-to-text
+    THINKING = "thinking"    # waiting for the brain's first sentence
+    SPEAKING = "speaking"    # playing the reply
+
+
+# Events: small records of "something happened". Anything can subscribe to them
+# (console log now; the face, head and health page later) without the
+# orchestrator knowing who's listening.
+
+@dataclass
+class StateChanged:
+    state: State
+
+
+@dataclass
+class WakeHeard:
+    score: float
+
+
+@dataclass
+class UserSaid:
+    text: str
+    language: str
+    via: str  # "wake" (after the wake word) or "follow_up" (no wake word needed)
+
+
+@dataclass
+class ReplySentence:
+    text: str
+    mood: str
+    lang: str
+
+
+@dataclass
+class ReplyDone:
+    mood: str
+    ignored: bool
+
+
+@dataclass
+class Problem:
+    where: str
+    message: str
+
+
+class EventBus:
+    """Publish/subscribe: like C# events, but nobody needs a reference to anybody."""
+
+    def __init__(self):
+        self._handlers: dict[type, list[Callable]] = defaultdict(list)
+
+    def subscribe(self, event_type: type, handler: Callable) -> None:
+        self._handlers[event_type].append(handler)
+
+    def publish(self, event: object) -> None:
+        for handler in self._handlers[type(event)]:
+            try:
+                handler(event)
+            except Exception as error:
+                # One broken listener (say, the face) must never stop Inday talking
+                print(f"[bus] a {type(event).__name__} handler failed: {error}")

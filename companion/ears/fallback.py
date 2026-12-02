@@ -29,7 +29,8 @@ class FallbackSpeechToText:
             print(f"[ears] main engine failed ({error}); using the backup")
             return await self._get_backup().transcribe(samples, sample_rate)
 
-    async def listen(self, frames: AsyncIterator[np.ndarray], sample_rate: int) -> Transcript:
+    async def listen(self, frames: AsyncIterator[np.ndarray], sample_rate: int,
+                     start_timeout_s: float | None = None) -> Transcript:
         # Remember every frame the main engine saw, so the backup can hear them too
         seen: list[np.ndarray] = []
 
@@ -39,7 +40,7 @@ class FallbackSpeechToText:
                 yield frame
 
         try:
-            return await self.primary.listen(recording(), sample_rate)
+            return await self.primary.listen(recording(), sample_rate, start_timeout_s)
         except Exception as error:
             print(f"[ears] main engine failed ({error}); using the backup")
 
@@ -50,4 +51,4 @@ class FallbackSpeechToText:
             async for frame in frames:
                 yield frame
 
-        return await self._get_backup().listen(replay(), sample_rate)
+        return await self._get_backup().listen(replay(), sample_rate, start_timeout_s)

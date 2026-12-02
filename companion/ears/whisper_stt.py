@@ -42,9 +42,10 @@ class WhisperSpeechToText:
         )
         text = " ".join(segment.text.strip() for segment in segments)
         return Transcript(text=text, language=info.language, seconds=time.perf_counter() - start)
-    async def listen(self, frames: AsyncIterator[np.ndarray], sample_rate: int) -> Transcript:
+    async def listen(self, frames: AsyncIterator[np.ndarray], sample_rate: int,
+                     start_timeout_s: float | None = None) -> Transcript:
         # Whisper can't stream: collect frames until the speaker stops, then transcribe
-        detector = EndOfSpeech(self.config, sample_rate)
+        detector = EndOfSpeech(self.config, sample_rate, start_timeout_s)
         chunks: list[np.ndarray] = []
         stopped_at = time.perf_counter()
         async for frame in frames:
