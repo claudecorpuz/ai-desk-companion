@@ -67,7 +67,7 @@ desk-companion/
 0. Prepare (laptop): Console account + API key, GitHub repo, Python 3.11+, VS Code, Git; build the brain and chat in the terminal.
 1. Assemble and boot: cooler, SD, setup wizard (shared PC monitor/keyboard), enable SSH/SPI/I2C (done 2 Dec 2026)
    Brain runs on the Pi: repo cloned to `~/ai-desk-companion`, venv, tests pass, terminal chat works (2 Dec 2026).
-2. Voice **← we are here** (steps 1–7 done: `python -m companion` runs the full voice loop with Blessica's voice; next step 8 train "hey Inday")  3. Face  4. Head  5. Vision  6. Settings app (phone setup hotspot + QR, `inday.local`, pairing code) + memory
+2. Voice **← we are here** (steps 1–7 done: `python -m companion` runs the full voice loop with Blessica's voice; step 8 "hey Inday" in progress: 8a spelling ✓, 8c loader ✓, next 8b Colab training)  3. Face  4. Head  5. Vision  6. Settings app (phone setup hotspot + QR, `inday.local`, pairing code) + memory
 
 Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMnseVf
 Build log & command runbook (every step and command done so far): https://claude.ai/artifact/Vswk7radGdr9oa4KhmXNyB
@@ -85,6 +85,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-03 (pc): Paused until tomorrow. Step 8 status: 8a spelling "hey in dye" ✓; 8c wake loader for .onnx files written and tested (42 tests pass) but NOT yet committed on the PC (companion/config.py, companion/ears/openwakeword_wake.py, config.yaml, tests/test_ears.py): commit and push first. Next: 8b train in Colab (https://colab.research.google.com/drive/1q1oe2zOyZp7UsB3jJiQ1IFn8z5YfjwEb?usp=sharing, Runtime → T4 GPU, phrase `hey in dye`, model name `hey_inday`, Run all, download the .onnx, save as data/wakeword/hey_inday.onnx). Then 8d: scp the model to the Pi, set `wake.model`, record ~20 "hey Inday" clips + a few minutes of room noise/talk, measure misses and false wakes, tune threshold. 8e (voice verifier) optional.
 - 2026-12-03 (pc): Step 8 ("hey Inday"): openWakeWord's Colab notebook trains from synthetic English voices, so the phrase's spelling sets the pronunciation. Claude picked "hey in dye" (sounds like his "IN-dai") from 6 spellings rendered with 3 Piper voices. Model file will be `data/wakeword/hey_inday.onnx` (git-ignored; copy to the Pi with scp); `wake.model` now accepts a built-in name or an .onnx path. Docs' targets: <0.5 false wakes/hour, <5% misses; default threshold 0.5. Optional later: custom verifier trained on Claude's voice.
 - 2026-12-03 (pc): Phase 2 step 7 done: with Blessica for every language, Inday "sounds like one person now" in mixed English/Taglish conversation on the Pi. Next: step 8, train the custom "hey Inday" wake word.
 - 2026-12-03 (pc): Decision: one voice for everything. Switching between Alba (British, English) and Blessica (Filipino, Taglish) mid-conversation was too noticeable, so `tts.routes` is now en/tl/taglish → Azure Blessica; Piper alba stays as the offline backup. Trade-off: English replies need internet and start ~1 s later; watch Azure TTS character use in Metrics.
