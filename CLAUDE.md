@@ -83,6 +83,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-02 (pc): Phase 2 step 2 done: `AudioIn`/`AudioOut` interfaces, sounddevice driver (device by name, software volume, mono to N channels) and `python -m companion.audio` record/playback work on the Pi (3 s, peak ~11.5k of 32767, same quality as arecord). ReSpeaker channels 0 and 1 sounded the same, so keep `use_channel: 0`; revisit with background noise / during playback (echo cancellation) in step 6. Next: step 3, faster-whisper speech-to-text.
 - 2026-12-02 (pc): Pi needs system packages before `pip install -r requirements.txt`: `sudo apt install -y libportaudio2 libopenblas0`. Pi OS points pip at piwheels, whose numpy links to the system OpenBLAS (error was `libopenblas.so.0: cannot open shared object file`). Put these in the README setup steps.
 - 2026-12-02 (pc): Build log & command runbook published (first boot, SSH, brain on the Pi, ReSpeaker tests, cheat sheet, troubleshooting): https://claude.ai/artifact/Vswk7radGdr9oa4KhmXNyB. Keep it updated as steps are done.
 - 2026-12-02 (pc): Phase 2 step 1 done: ReSpeaker Lite works for both mic and speaker (open check closed). ALSA name `Lite` (use `plughw:CARD=Lite,DEV=0`, by name not card number); 16 kHz 2-channel recording and playback are clear. It has no mixer controls (`alsamixer` shows none), so volume will be a `config.yaml` setting applied in software by the audio driver.
