@@ -67,7 +67,7 @@ desk-companion/
 0. Prepare (laptop): Console account + API key, GitHub repo, Python 3.11+, VS Code, Git; build the brain and chat in the terminal.
 1. Assemble and boot: cooler, SD, setup wizard (shared PC monitor/keyboard), enable SSH/SPI/I2C (done 2 Dec 2026)
    Brain runs on the Pi: repo cloned to `~/ai-desk-companion`, venv, tests pass, terminal chat works (2 Dec 2026).
-2. Voice **← we are here** (steps 1–6 done: `python -m companion` runs the full voice loop; next step 7 Azure Filipino voice)  3. Face  4. Head  5. Vision  6. Settings app (phone setup hotspot + QR, `inday.local`, pairing code) + memory
+2. Voice **← we are here** (steps 1–7 done: `python -m companion` runs the full voice loop with Blessica's voice; next step 8 train "hey Inday")  3. Face  4. Head  5. Vision  6. Settings app (phone setup hotspot + QR, `inday.local`, pairing code) + memory
 
 Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMnseVf
 Build log & command runbook (every step and command done so far): https://claude.ai/artifact/Vswk7radGdr9oa4KhmXNyB
@@ -85,6 +85,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-03 (pc): Phase 2 step 7 done: with Blessica for every language, Inday "sounds like one person now" in mixed English/Taglish conversation on the Pi. Next: step 8, train the custom "hey Inday" wake word.
 - 2026-12-03 (pc): Decision: one voice for everything. Switching between Alba (British, English) and Blessica (Filipino, Taglish) mid-conversation was too noticeable, so `tts.routes` is now en/tl/taglish → Azure Blessica; Piper alba stays as the offline backup. Trade-off: English replies need internet and start ~1 s later; watch Azure TTS character use in Metrics.
 - 2026-12-03 (pc): Inday's Tagalog/Taglish voice: Azure `fil-PH-BlessicaNeural`, picked by ear from Blessica, Blessica HD, Mariela HD, en-GB-Ada multilingual and en-US-Ava multilingual. `tts.routes` picks the engine per brain lang tag (default mix: en → Piper alba, tl/taglish → Azure Blessica; set `en: azure` for one voice everywhere); `tts.backup: piper` speaks if Azure fails. Azure voice adds ~1 s before the first Taglish sentence (network); Piper ~0.05 s.
 - 2026-12-03 (pc): Phase 2 step 6 done: first real voice conversations on the Pi via `python -m companion` (hey Jarvis → beep → Azure → Haiku → Piper alba, sentence by sentence → 5 s follow-up window → idle). Inday answered honestly about her limits and replied in Taglish to Taglish. Persona now explains the (wake word)/(follow-up) markers (the planned [ignore] fix). Wake scores drop to ~0.6 when Claude is further away or quieter (threshold 0.5 kept; revisit with the custom "hey Inday" model). Not yet tested: [ignore] with a video playing after the wake word. Piper reads Tagalog with a British accent until step 7.
