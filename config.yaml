@@ -27,9 +27,9 @@ stt:
   compute_type: int8      # int8 is fastest on the Pi's CPU
   beam_size: 1            # 1 is fastest; higher tries more guesses and picks the best
   threads: 4              # Pi 5 has 4 CPU cores
-  hint_words: [Inday, Claude, Corpuz]  # names the engine should expect
+  hint_words: [Inday, Adrian, Claude, Corpuz]  # names the engine should expect
   max_seconds: 15         # longest a request may run (protects the free Azure quota)
   start_timeout_s: 5      # give up if nobody starts talking within this time
-  end_silence_ms: 800     # this much quiet after talking means "done"
+  end_silence_ms: 1200    # this much quiet after talking means "done" (800 cut Claude off at natural pauses)
   silence_threshold: 430  # loudness (RMS) that counts as speech; raise it in a noisy room
   fallback_model: tiny    # local Whisper used if Azure fails (none to turn off)
