@@ -1,0 +1,56 @@
+import asyncio
+from collections.abc import AsyncIterator
+
+import numpy as np
+import sounddevice as sd
+
+from companion.audio.samples import apply_volume, frame_samples, pick_channel, to_channels
+from companion.config import AudioConfig
+
+
+class SoundDeviceAudioIn:
+    def __init__(self, config: AudioConfig):
+        self.config = config
+        self.frame_size = frame_samples(config.sample_rate, config.frame_ms)
+
+    async def frames(self) -> AsyncIterator[np.ndarray]:
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue[np.ndarray] = asyncio.Queue(maxsize=50)
+
+        def put(chunk: np.ndarray) -> None:
+            # Runs on the asyncio thread. If we fall behind, drop the oldest
+            # chunk so Inday always hears what's happening now.
+            if queue.full():
+                queue.get_nowait()
+            queue.put_nowait(chunk)
+
+        def on_audio(block, frame_count, time_info, status) -> None:
+            # Runs on sounddevice's own thread: hand the chunk over safely
+            loop.call_soon_threadsafe(put, pick_channel(block, self.config.use_channel))
+
+        with sd.InputStream(
+            device=self.config.input_device,
+            samplerate=self.config.sample_rate,
+            channels=self.config.channels,
+            dtype="int16",
+            blocksize=self.frame_size,
+            callback=on_audio,
+        ):
+            while True:
+                yield await queue.get()
+
+
+class SoundDeviceAudioOut:
+    def __init__(self, config: AudioConfig):
+        self.config = config
+
+    async def play(self, samples: np.ndarray, sample_rate: int) -> None:
+        samples = apply_volume(samples, self.config.volume)
+        # sd.play blocks until done, so run it on a worker thread
+        await asyncio.to_thread(self._play_blocking, samples, sample_rate)
+
+    def _play_blocking(self, samples: np.ndarray, sample_rate: int) -> None:
+        device = sd.query_devices(self.config.output_device, "output")
+        channels = device["max_output_channels"]
+        sd.play(to_channels(samples, channels), sample_rate,
+                device=self.config.output_device, blocking=True)

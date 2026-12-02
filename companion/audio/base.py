@@ -5,7 +5,7 @@ import numpy as np
 
 
 class AudioIn(Protocol):
-    def frames(self) -> AsyncIterator[np.ndarray]:
+    def aclosing(frames(self)) -> AsyncIterator[np.ndarray]:
         """Stream mic audio as mono 16-bit chunks of frame_ms each.
 
         Runs until the caller stops looping (break), which also closes the mic.
