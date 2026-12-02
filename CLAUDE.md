@@ -25,7 +25,7 @@ This file is the shared memory between two places I work: the **claude.ai mobile
 
 Later extensions (designed for, not built yet): smart home via Home Assistant (lights, Apple TV, HomeKit Bridge for Siri), conversation/face-event logging with privacy toggles, emotional-support mode (Sonnet for deeper chats, private mode, crisis signposting e.g. Lifeline 13 11 14), portable battery (Geekworm X1200 + 2x18650 under the Pi), optional AI HAT+, optional offline fallback model, 3D-printed enclosure by a friend.
 
-## Hardware (ordered from Core Electronics, 28 Nov 2026, $583.54 incl. Express shipping)
+## Hardware (ordered from Core Electronics, 28 Nov 2026, $583.54 incl. Express shipping; received 2 Dec 2026)
 - Raspberry Pi 5 8GB, official 27W USB-C PSU, 64GB Pi OS preloaded microSD, Active Cooler, micro-HDMI cable
 - ReSpeaker Lite USB 2-Mic Array (No ESP32) + Mono Enclosed Speaker 4R 5W (plugged into the ReSpeaker, for echo cancellation)
 - Waveshare 1.28" Round LCD with Touch, 240x240, GC9A01 (SPI) + CST816S touch (I2C); 20cm F/F jumper wires
@@ -58,8 +58,8 @@ desk-companion/
 ```
 
 ## Phases
-0. Prepare (laptop): Console account + API key, GitHub repo, Python 3.11+, VS Code, Git; build the brain and chat in the terminal. **← we are here**
-1. Assemble and boot: cooler, SD, setup wizard (shared PC monitor/keyboard), enable SSH/SPI/I2C
+0. Prepare (laptop): Console account + API key, GitHub repo, Python 3.11+, VS Code, Git; build the brain and chat in the terminal.
+1. Assemble and boot: cooler, SD, setup wizard (shared PC monitor/keyboard), enable SSH/SPI/I2C **← we are here**
 2. Voice  3. Face  4. Head  5. Vision  6. Settings app (phone setup hotspot + QR, `inday.local`, pairing code) + memory
 
 Full build guide (claude.ai doc): https://claude.ai/artifact/476k6LCU8YQES4QKMnseVf
@@ -77,6 +77,7 @@ Not being built now, but code and docs must not block it. Once v1 works, I may m
 
 ## Decisions and insights log
 Newest first. Format: `- YYYY-MM-DD (chat|pc): note`
+- 2026-12-02 (pc): Parts from Core Electronics received; ready to start Phase 1 (assemble and boot).
 - 2026-12-02 (pc): Persona now lists what Inday can do right now (talk only: no reminders, notes, news/weather, web, or memory between sessions) and must not offer anything else; update the list as features land. [ignore] rule got clear signs (broadcast phrasing, addressed to someone else, one side of a call); works in testing. Phase 2 proper fix: orchestrator tells the brain whether speech came after the wake word or in the follow-up window.
 - 2026-11-30 (chat): Users set up and configure Inday from their phone: setup hotspot + QR code on the screen on first boot, then a local web page at `inday.local`, with a pairing code shown on Inday's screen to log in. Added to Architecture and Phase 6.
 - 2026-11-30 (chat): Brain must be switchable to other models/providers (e.g. OpenAI, Azure OpenAI, local Ollama) via config, behind one brain interface with per-provider adapters. Claude Haiku stays the default. See Architecture.
