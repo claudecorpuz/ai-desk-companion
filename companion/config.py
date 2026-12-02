@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class StrictModel(BaseModel):
@@ -25,9 +25,30 @@ class PersonaConfig(StrictModel):
     langs: list[str] = Field(min_length=1)
 
 
+class AudioConfig(StrictModel):
+    input_device: str
+    output_device: str
+    sample_rate: int = Field(default=16000, gt=0)
+    channels: int = Field(default=2, ge=1)
+    use_channel: int = Field(default=0, ge=0)
+    frame_ms: int = Field(default=80, gt=0, le=1000)
+    volume: float = Field(default=0.8, ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def channel_exists(self) -> "AudioConfig":
+        # use_channel counts from 0, so with 2 channels only 0 or 1 are valid
+        if self.use_channel >= self.channels:
+            raise ValueError(
+                f"use_channel {self.use_channel} doesn't exist; "
+                f"the device has {self.channels} channels (0 to {self.channels - 1})"
+            )
+        return self
+
+
 class AppConfig(StrictModel):
     brain: BrainConfig
     persona: PersonaConfig
+    audio: AudioConfig
 
 
 def load_config(path: str | Path = "config.yaml") -> AppConfig:

@@ -10,3 +10,12 @@ persona:
   file: prompts/inday-persona.md
   moods: [neutral, happy, excited, curious, thinking, sad, surprised, sleepy, love]
   langs: [en, tl, taglish]
+
+audio:
+  input_device: Lite      # part of the mic's name, as shown by `arecord -l`
+  output_device: Lite     # part of the speaker's name, as shown by `aplay -l`
+  sample_rate: 16000      # samples per second; Whisper and openWakeWord expect 16 kHz
+  channels: 2             # the ReSpeaker Lite records 2 channels
+  use_channel: 0          # which channel Inday listens to (0 = first)
+  frame_ms: 80            # mic chunk size; openWakeWord wants 80 ms
+  volume: 0.5             # 0.0 (silent) to 1.0 (full); applied in software
