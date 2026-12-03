@@ -1,7 +1,8 @@
 from pathlib import Path
 
-from companion.config import DisplayConfig
+from companion.config import DisplayConfig, TouchConfig
 from companion.face.display import Display, MemoryDisplay
+from companion.face.touch import MemoryTouch, Touch
 
 
 def pick_driver(config: DisplayConfig) -> str:
@@ -24,3 +25,32 @@ def make_display(config: DisplayConfig) -> Display:
 
         return WindowDisplay(config)
     return MemoryDisplay(config.width, config.height, config.shape)
+
+
+def pick_touch_driver(config: TouchConfig, display_driver: str) -> str:
+    """auto = the touch chip if this machine has the I2C bus, else clicks in the window."""
+    if config.driver != "auto":
+        return config.driver
+    if Path(f"/dev/i2c-{config.i2c_bus}").exists():
+        return "cst816s"
+    return "window" if display_driver == "window" else "none"
+
+
+def make_touch(config: TouchConfig, display_config: DisplayConfig, display: Display) -> Touch | None:
+    """None = no touch (driver: none). The display is needed because on the PC the
+    'touch screen' is the preview window."""
+    driver = pick_touch_driver(config, pick_driver(display_config))
+    if driver == "cst816s":
+        from companion.face.cst816s import CST816STouch
+
+        return CST816STouch(config, display_config.rotation, display_config.width,
+                            display_config.height)
+    if driver == "window":
+        from companion.face.window import WindowDisplay, WindowTouch
+
+        if not isinstance(display, WindowDisplay):
+            raise ValueError("touch.driver: window needs display.driver: window")
+        return WindowTouch(display)
+    if driver == "memory":
+        return MemoryTouch()
+    return None

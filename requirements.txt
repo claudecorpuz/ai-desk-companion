@@ -16,8 +16,9 @@ scikit-learn==1.9.1
 tqdm==4.70.1
 requests==2.34.2
 # Face (Phase 3). Pillow draws the face everywhere; spidev + lgpio drive the
-# screen on the Pi only. lgpio has no Python 3.13 wheel: pip compiles it, which
+# screen and smbus2 reads the touch chip, on the Pi only. lgpio has no Python 3.13 wheel: pip compiles it, which
 # needs `sudo apt install -y swig liblgpio-dev` first.
 Pillow==13.0.0
 spidev==3.8; sys_platform == "linux" and platform_machine == "aarch64"
 lgpio==0.2.2.0; sys_platform == "linux" and platform_machine == "aarch64"
+smbus2==0.6.1; sys_platform == "linux" and platform_machine == "aarch64"

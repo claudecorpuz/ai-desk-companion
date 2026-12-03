@@ -4,6 +4,7 @@
   python -m companion.face sheet   all moods side by side -> data/face-sheet.png
   python -m companion.face moods   show each mood on the display for 2 seconds
   python -m companion.face demo    the animated face: moods, blinking, glancing, talking
+  python -m companion.face touch   print each tap, double tap, long press and swipe (Ctrl+C stops)
 
 Uses the real screen on the Pi and a preview window on the PC (display.driver: auto);
 --driver overrides it.
@@ -19,8 +20,9 @@ from companion.config import DisplayConfig, load_config
 from companion.face.animator import Animator
 from companion.face.display import Display
 from companion.face.expression import MOODS
-from companion.face.factory import make_display, pick_driver
+from companion.face.factory import make_display, make_touch, pick_driver, pick_touch_driver
 from companion.face.render import FaceRenderer
+from companion.face.touch import TouchEvent
 
 SHEET = Path("data/face-sheet.png")
 
@@ -91,6 +93,32 @@ def show_moods(display: Display) -> None:
         time.sleep(2)
 
 
+def try_touch(display: Display, app_config) -> None:
+    """Show July's face and print every gesture until Ctrl+C (or the window is closed)."""
+    driver = pick_touch_driver(app_config.touch, pick_driver(app_config.display))
+    touch = make_touch(app_config.touch, app_config.display, display)
+    if touch is None:
+        print("No touch (touch.driver resolves to none)")
+        return
+    display.show(FaceRenderer(display.width, display.height).render(MOODS["neutral"]))
+    start = time.monotonic()
+
+    def on_touch(event: TouchEvent) -> None:  # runs on the driver's thread; print is fine
+        print(f"{time.monotonic() - start:7.2f} s  {event.gesture.value:<12} "
+              f"x={event.x:3d} y={event.y:3d}", flush=True)
+
+    print(f"Touch: {driver} ({getattr(touch, 'chip', 'mouse clicks')}). "
+          "Tap, double tap, hold, swipe. Ctrl+C stops.")
+    touch.start(on_touch)
+    try:
+        while getattr(display, "open", True):
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        print()
+    finally:
+        touch.close()
+
+
 async def demo(display: Display, face_config) -> None:
     """Each mood for a few seconds: quiet first (blinks, glances), then talking."""
     animator = Animator(display, face_config)
@@ -117,7 +145,7 @@ async def demo(display: Display, face_config) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Try July's face")
-    p.add_argument("command", choices=["test", "sheet", "moods", "demo"])
+    p.add_argument("command", choices=["test", "sheet", "moods", "demo", "touch"])
     p.add_argument("--driver", choices=["gc9a01", "window"], help="override display.driver")
     a = p.parse_args()
 
@@ -135,6 +163,8 @@ def main() -> None:
             run_test(display)
         elif a.command == "moods":
             show_moods(display)
+        elif a.command == "touch":
+            try_touch(display, app_config)
         else:
             asyncio.run(demo(display, app_config.face))
         print("Done.")

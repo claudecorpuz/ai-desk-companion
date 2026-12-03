@@ -1,0 +1,118 @@
+import pytest
+from pydantic import ValidationError
+
+from companion.config import DisplayConfig, TouchConfig
+from companion.face.cst816s import decode
+from companion.face.display import MemoryDisplay
+from companion.face.factory import make_touch, pick_touch_driver
+from companion.face.touch import Gesture, MemoryTouch, TouchEvent, unrotate
+from companion.face.window import classify
+
+
+# --- decoding the chip's 6 bytes: gesture, fingers, X high, X low, Y high, Y low ---
+
+@pytest.mark.parametrize("code, gesture", [
+    (0x01, Gesture.SWIPE_UP), (0x02, Gesture.SWIPE_DOWN),
+    (0x03, Gesture.SWIPE_LEFT), (0x04, Gesture.SWIPE_RIGHT),
+    (0x05, Gesture.TAP), (0x0B, Gesture.DOUBLE_TAP),
+    (0x0C, Gesture.LONG_PRESS),
+])
+def test_decode_knows_each_gesture(code, gesture):
+    assert decode([code, 1, 0, 120, 0, 120]).gesture is gesture
+
+
+def test_decode_joins_the_12_bit_coordinates():
+    # X = 0x0EF = 239, Y = 0x10A = 266; the top 4 bits of each high byte are flags, ignored
+    event = decode([0x05, 1, 0xF0, 0xEF, 0x81, 0x0A])
+    assert (event.x, event.y) == (239, 266)
+
+
+def test_decode_ignores_no_gesture_and_unknown_codes():
+    assert decode([0x00, 1, 0, 10, 0, 10]) is None
+    assert decode([0x42, 1, 0, 10, 0, 10]) is None
+
+
+# --- rotation: panel coordinates back to picture coordinates ---
+
+@pytest.mark.parametrize("rotation, panel, picture", [
+    (0, (10, 20), (10, 20)),
+    (90, (10, 20), (20, 229)),    # 240 - 1 - 10
+    (180, (10, 20), (229, 219)),
+    (270, (10, 20), (219, 10)),
+])
+def test_unrotate_moves_the_point(rotation, panel, picture):
+    event = unrotate(TouchEvent(Gesture.TAP, *panel), rotation, 240, 240)
+    assert (event.x, event.y) == picture
+
+
+@pytest.mark.parametrize("rotation, panel_swipe, picture_swipe", [
+    (0, Gesture.SWIPE_UP, Gesture.SWIPE_UP),
+    (90, Gesture.SWIPE_RIGHT, Gesture.SWIPE_UP),  # panel's right is the picture's up
+    (90, Gesture.SWIPE_DOWN, Gesture.SWIPE_RIGHT),
+    (180, Gesture.SWIPE_LEFT, Gesture.SWIPE_RIGHT),
+    (270, Gesture.SWIPE_UP, Gesture.SWIPE_RIGHT),
+])
+def test_unrotate_turns_swipes(rotation, panel_swipe, picture_swipe):
+    assert unrotate(TouchEvent(panel_swipe, 0, 0), rotation, 240, 240).gesture is picture_swipe
+
+
+def test_unrotate_then_rotating_back_is_where_we_started():
+    event = TouchEvent(Gesture.SWIPE_LEFT, 30, 70)
+    for rotation in (90, 180, 270):
+        back = unrotate(unrotate(event, rotation, 240, 240), 360 - rotation, 240, 240)
+        assert back == event
+
+
+# --- mouse clicks in the PC window ---
+
+@pytest.mark.parametrize("dx, dy, held, gesture", [
+    (0, 0, 0.1, Gesture.TAP),
+    (3, -2, 0.2, Gesture.TAP),        # a wobbly click is still a tap
+    (0, 0, 1.0, Gesture.LONG_PRESS),
+    (60, 5, 0.2, Gesture.SWIPE_RIGHT),
+    (-60, 5, 0.2, Gesture.SWIPE_LEFT),
+    (5, -60, 0.2, Gesture.SWIPE_UP),  # screen y grows downwards
+    (5, 60, 1.5, Gesture.SWIPE_DOWN),  # a slow drag is still a swipe
+])
+def test_classify_mouse(dx, dy, held, gesture):
+    assert classify(dx, dy, held) is gesture
+
+
+# --- the fake, config and factory ---
+
+def test_memory_touch_reports_until_closed():
+    seen = []
+    touch = MemoryTouch()
+    touch.start(seen.append)
+    touch.press(Gesture.TAP, 5, 6)
+    touch.close()
+    touch.press(Gesture.TAP)
+    assert seen == [TouchEvent(Gesture.TAP, 5, 6)]
+
+
+def test_touch_defaults_match_the_waveshare_wiring():
+    config = TouchConfig()
+    assert (config.i2c_bus, config.address) == (1, 0x15)
+    assert (config.pins.interrupt, config.pins.rst) == (4, 17)
+
+
+def test_touch_config_rejects_impossible_values():
+    with pytest.raises(ValidationError):
+        TouchConfig(address=0x99)  # I2C addresses stop at 0x77
+    with pytest.raises(ValidationError):
+        TouchConfig(pins={"int": 4})  # typo: the key is "interrupt"
+
+
+def test_auto_picks_window_on_a_pc_without_i2c(tmp_path, monkeypatch):
+    config = TouchConfig(i2c_bus=99)  # /dev/i2c-99 exists nowhere
+    assert pick_touch_driver(config, "window") == "window"
+    assert pick_touch_driver(config, "none") == "none"
+    assert pick_touch_driver(TouchConfig(driver="memory"), "gc9a01") == "memory"
+
+
+def test_make_touch():
+    display = MemoryDisplay()
+    assert isinstance(make_touch(TouchConfig(driver="memory"), DisplayConfig(), display), MemoryTouch)
+    assert make_touch(TouchConfig(driver="none"), DisplayConfig(), display) is None
+    with pytest.raises(ValueError):  # the window touch needs the window display
+        make_touch(TouchConfig(driver="window"), DisplayConfig(), display)

@@ -125,6 +125,21 @@ class FaceConfig(StrictModel):
         return self
 
 
+class TouchPins(StrictModel):
+    # BCM GPIO numbers. Waveshare demo defaults. ("int" would clash with Python's int type.)
+    interrupt: int = Field(default=4, ge=0, le=27)  # TP_INT: the chip pulls it low when touched
+    rst: int = Field(default=17, ge=0, le=27)       # TP_RST: reset, also wakes the chip
+
+
+class TouchConfig(StrictModel):
+    # auto = the touch chip if this machine has the I2C bus (the Pi), else mouse clicks
+    # in the preview window (the PC)
+    driver: Literal["auto", "cst816s", "window", "memory", "none"] = "auto"
+    i2c_bus: int = Field(default=1, ge=0)                # /dev/i2c-1 = pins 3 (SDA) and 5 (SCL)
+    address: int = Field(default=0x15, ge=0x03, le=0x77)  # CST816S; i2cdetect showed 15
+    pins: TouchPins = Field(default_factory=TouchPins)
+
+
 class AppConfig(StrictModel):
     brain: BrainConfig
     persona: PersonaConfig
@@ -135,6 +150,7 @@ class AppConfig(StrictModel):
     conversation: ConversationConfig
     display: DisplayConfig = Field(default_factory=DisplayConfig)
     face: FaceConfig = Field(default_factory=FaceConfig)
+    touch: TouchConfig = Field(default_factory=TouchConfig)
 
 
 def load_config(path: str | Path = "config.yaml") -> AppConfig:

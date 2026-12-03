@@ -4,6 +4,10 @@ Tkinter (built into Python) can only be used from the thread that created it,
 while July's app runs on asyncio. So the window lives on its own thread, and
 show() just drops the newest frame in a one-slot mailbox that the window
 checks 60 times a second.
+
+Mouse clicks on the window stand in for touches (see WindowTouch), so touch reactions
+can be tried on the PC: click = tap, two quick clicks = double tap, hold ~1 s = long
+press, drag = swipe.
 """
 import gc
 import queue
@@ -12,8 +16,21 @@ import threading
 from PIL import Image, ImageDraw, ImageEnhance
 
 from companion.config import DisplayConfig
+from companion.face.touch import Gesture, OnTouch, TouchEvent
 
 BEZEL = (40, 40, 40)  # colour outside the round screen, like the module's black border
+LONG_PRESS_S = 0.8     # hold at least this long = long press
+DOUBLE_TAP_S = 0.3     # a second click within this = double tap
+SWIPE_PX = 25          # drag further than this (screen pixels) = swipe
+
+
+def classify(dx: float, dy: float, held_s: float) -> Gesture:
+    """One press-and-release of the mouse -> a gesture (double taps are found later)."""
+    if max(abs(dx), abs(dy)) >= SWIPE_PX:
+        if abs(dx) > abs(dy):
+            return Gesture.SWIPE_RIGHT if dx > 0 else Gesture.SWIPE_LEFT
+        return Gesture.SWIPE_DOWN if dy > 0 else Gesture.SWIPE_UP  # screen y grows downwards
+    return Gesture.LONG_PRESS if held_s >= LONG_PRESS_S else Gesture.TAP
 
 
 class WindowDisplay:
@@ -25,6 +42,7 @@ class WindowDisplay:
         self._ready = threading.Event()
         self.open = True
         self._mask = self._round_mask() if self.shape == "round" else None
+        self.on_touch: OnTouch | None = None  # set by WindowTouch; called on the Tk thread
         self._thread = threading.Thread(target=self._run, args=(title,), daemon=True)
         self._thread.start()
         self._ready.wait(timeout=5)
@@ -69,9 +87,51 @@ class WindowDisplay:
             self.open = False
 
         root.protocol("WM_DELETE_WINDOW", closed_by_user)
+        self._bind_mouse(root, label)
         self._ready.set()
         poll()
         root.mainloop()
+
+    def _bind_mouse(self, root, label) -> None:
+        """Turn mouse presses on the face into touch gestures."""
+        import time
+
+        pressed = {}           # where and when the button went down
+        waiting_tap = [None]   # (after-id, event) of a tap that might become a double tap
+
+        def send(event: TouchEvent) -> None:
+            if self.on_touch:
+                self.on_touch(event)
+
+        def down(e) -> None:
+            pressed.update(x=e.x, y=e.y, t=time.monotonic())
+
+        def up(e) -> None:
+            if not pressed:
+                return
+            dx, dy = (e.x - pressed["x"]) / self.scale, (e.y - pressed["y"]) / self.scale
+            gesture = classify(dx, dy, time.monotonic() - pressed["t"])
+            x, y = int(pressed["x"] / self.scale), int(pressed["y"] / self.scale)
+            pressed.clear()
+            if gesture is not Gesture.TAP:
+                send(TouchEvent(gesture, x, y))
+                return
+            if waiting_tap[0]:  # second tap in time: it's a double tap
+                root.after_cancel(waiting_tap[0][0])
+                waiting_tap[0] = None
+                send(TouchEvent(Gesture.DOUBLE_TAP, x, y))
+                return
+            # Hold the tap back a moment in case a second one follows
+            tap = TouchEvent(Gesture.TAP, x, y)
+
+            def single() -> None:
+                waiting_tap[0] = None
+                send(tap)
+
+            waiting_tap[0] = (root.after(int(DOUBLE_TAP_S * 1000), single), tap)
+
+        label.bind("<ButtonPress-1>", down)
+        label.bind("<ButtonRelease-1>", up)
 
     def show(self, image: Image.Image) -> None:
         if not self.open:
@@ -98,3 +158,16 @@ class WindowDisplay:
     def close(self) -> None:
         self.open = False
         self._thread.join(timeout=2)
+
+
+class WindowTouch:
+    """Touch for the PC: mouse clicks on a WindowDisplay's face."""
+
+    def __init__(self, window: WindowDisplay):
+        self.window = window
+
+    def start(self, on_touch: OnTouch) -> None:
+        self.window.on_touch = on_touch
+
+    def close(self) -> None:
+        self.window.on_touch = None
