@@ -19,18 +19,18 @@ from companion.config import DisplayConfig
 from companion.face.touch import Gesture, OnTouch, TouchEvent
 
 BEZEL = (40, 40, 40)  # colour outside the round screen, like the module's black border
-LONG_PRESS_S = 0.8     # hold at least this long = long press
+LONG_PRESS_S = 0.8     # hold at least this long = long press (touch.long_press_s overrides)
 DOUBLE_TAP_S = 0.3     # a second click within this = double tap
 SWIPE_PX = 25          # drag further than this (screen pixels) = swipe
 
 
-def classify(dx: float, dy: float, held_s: float) -> Gesture:
+def classify(dx: float, dy: float, held_s: float, long_press_s: float = LONG_PRESS_S) -> Gesture:
     """One press-and-release of the mouse -> a gesture (double taps are found later)."""
     if max(abs(dx), abs(dy)) >= SWIPE_PX:
         if abs(dx) > abs(dy):
             return Gesture.SWIPE_RIGHT if dx > 0 else Gesture.SWIPE_LEFT
         return Gesture.SWIPE_DOWN if dy > 0 else Gesture.SWIPE_UP  # screen y grows downwards
-    return Gesture.LONG_PRESS if held_s >= LONG_PRESS_S else Gesture.TAP
+    return Gesture.LONG_PRESS if held_s >= long_press_s else Gesture.TAP
 
 
 class WindowDisplay:
@@ -43,6 +43,7 @@ class WindowDisplay:
         self.open = True
         self._mask = self._round_mask() if self.shape == "round" else None
         self.on_touch: OnTouch | None = None  # set by WindowTouch; called on the Tk thread
+        self.long_press_s = LONG_PRESS_S
         self._thread = threading.Thread(target=self._run, args=(title,), daemon=True)
         self._thread.start()
         self._ready.wait(timeout=5)
@@ -110,7 +111,7 @@ class WindowDisplay:
             if not pressed:
                 return
             dx, dy = (e.x - pressed["x"]) / self.scale, (e.y - pressed["y"]) / self.scale
-            gesture = classify(dx, dy, time.monotonic() - pressed["t"])
+            gesture = classify(dx, dy, time.monotonic() - pressed["t"], self.long_press_s)
             x, y = int(pressed["x"] / self.scale), int(pressed["y"] / self.scale)
             pressed.clear()
             if gesture is not Gesture.TAP:
@@ -163,8 +164,9 @@ class WindowDisplay:
 class WindowTouch:
     """Touch for the PC: mouse clicks on a WindowDisplay's face."""
 
-    def __init__(self, window: WindowDisplay):
+    def __init__(self, window: WindowDisplay, long_press_s: float = LONG_PRESS_S):
         self.window = window
+        window.long_press_s = long_press_s or 2.0  # 0 = act like the chip, which takes ~2 s
 
     def start(self, on_touch: OnTouch) -> None:
         self.window.on_touch = on_touch

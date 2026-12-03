@@ -96,8 +96,9 @@ def show_moods(display: Display) -> None:
         time.sleep(2)
 
 
-def try_touch(display: Display, app_config) -> None:
-    """Show July's face and print every gesture until Ctrl+C (or the window is closed)."""
+def try_touch(display: Display, app_config, raw: bool = False) -> None:
+    """Show July's face and print every gesture until Ctrl+C (or the window is closed).
+    raw: also print every report the chip sends (gesture, fingers, X hi/lo, Y hi/lo)."""
     driver = pick_touch_driver(app_config.touch, pick_driver(app_config.display))
     touch = make_touch(app_config.touch, app_config.display, display)
     if touch is None:
@@ -112,6 +113,11 @@ def try_touch(display: Display, app_config) -> None:
 
     print(f"Touch: {driver} ({getattr(touch, 'chip', 'mouse clicks')}). "
           "Tap, double tap, hold, swipe. Ctrl+C stops.")
+    if raw and hasattr(touch, "on_raw"):
+        def on_raw(data: list[int]) -> None:
+            print(f"{time.monotonic() - start:7.2f} s  raw " + " ".join(f"{b:02X}" for b in data),
+                  flush=True)
+        touch.on_raw = on_raw
     touch.start(on_touch)
     try:
         while getattr(display, "open", True):
@@ -170,6 +176,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Try July's face")
     p.add_argument("command", choices=["test", "sheet", "moods", "demo", "touch", "pet"])
     p.add_argument("--driver", choices=["gc9a01", "window"], help="override display.driver")
+    p.add_argument("--raw", action="store_true", help="touch: also print the chip's raw reports")
     a = p.parse_args()
 
     app_config = load_config()
@@ -194,7 +201,7 @@ def main() -> None:
         elif a.command == "moods":
             show_moods(display)
         elif a.command == "touch":
-            try_touch(display, app_config)
+            try_touch(display, app_config, a.raw)
         else:
             asyncio.run(demo(display, app_config.face))
         print("Done.")

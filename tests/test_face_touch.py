@@ -2,10 +2,11 @@ import pytest
 from pydantic import ValidationError
 
 from companion.config import DisplayConfig, TouchConfig
-from companion.face.cst816s import decode
+from companion.face.cst816s import ReportReader, decode, finger_down
 from companion.face.display import MemoryDisplay
 from companion.face.factory import make_touch, pick_touch_driver
-from companion.face.touch import Gesture, MemoryTouch, RepeatFilter, TouchEvent, unrotate
+from companion.face.touch import (Gesture, LongPressTimer, MemoryTouch, RepeatFilter, TouchEvent,
+                                  unrotate)
 from companion.face.window import classify
 
 
@@ -141,3 +142,91 @@ def test_two_separate_swipes_both_count():
 def test_a_different_gesture_always_counts():
     reports = [(Gesture.SWIPE_UP, 0.0), (Gesture.SWIPE_RIGHT, 0.01), (Gesture.TAP, 0.02)]
     assert len(passed(reports)) == 3
+
+
+# --- our own long press (the chip takes ~2 s) ---
+
+DOWN, LIFTED, CONTACT = 0, 1, 2
+
+
+def report(x, y, fingers=1, event=CONTACT, gesture=0x00):
+    """Bytes the chip sends: gesture, fingers, event<<6 | X high, X low, Y high, Y low."""
+    return [gesture, fingers, (event << 6) | (x >> 8), x & 0xFF, y >> 8, y & 0xFF]
+
+
+def hold(x, y, seconds, every=0.01, start=0.0, drift=0):
+    """Reports for a finger held still (or drifting drift px per report) for seconds."""
+    n = int(seconds / every)
+    return [(report(x + drift * i, y, event=DOWN if i == 0 else CONTACT), start + i * every)
+            for i in range(n)]
+
+
+def gestures(reader, reports):
+    return [e for data, now in reports for e in reader.read(data, now)]
+
+
+def test_finger_down_reads_count_and_event():
+    assert finger_down(report(10, 10, event=DOWN))
+    assert finger_down(report(10, 10, event=CONTACT))
+    assert not finger_down(report(10, 10, event=LIFTED))
+    assert not finger_down(report(10, 10, fingers=0))
+
+
+def test_long_press_fires_once_after_hold_s():
+    reader = ReportReader(long_press_s=0.8)
+    found = []
+    for data, now in hold(100, 120, 2.5):
+        for event in reader.read(data, now):
+            found.append((event, now))
+    assert len(found) == 1
+    event, when = found[0]
+    assert event == TouchEvent(Gesture.LONG_PRESS, 100, 120)
+    assert 0.8 <= when < 0.82
+
+
+def test_the_chips_own_late_long_press_is_ignored():
+    reader = ReportReader(long_press_s=0.8)
+    reports = hold(100, 120, 1.0) + [(report(100, 120, gesture=0x0C), 2.0 + i * 0.012)
+                                      for i in range(20)]
+    assert [e.gesture for e in gestures(reader, reports)] == [Gesture.LONG_PRESS]
+
+
+def test_a_slow_swipe_is_not_a_long_press():
+    reader = ReportReader(long_press_s=0.8)
+    reports = hold(60, 120, 1.5, drift=1)  # 1 px per report: well past 15 px by 0.8 s
+    reports.append((report(210, 120, gesture=0x04), 1.5))  # the chip calls it a swipe right
+    assert [e.gesture for e in gestures(reader, reports)] == [Gesture.SWIPE_RIGHT]
+
+
+def test_lifting_resets_the_timer():
+    reader = ReportReader(long_press_s=0.8)
+    reports = (hold(100, 100, 0.5)
+               + [(report(100, 100, event=LIFTED), 0.5)]
+               + hold(100, 100, 0.5, start=0.6))  # two short touches: 0.5 s each
+    assert gestures(reader, reports) == []
+
+
+def test_taps_still_come_from_the_chip():
+    reader = ReportReader(long_press_s=0.8)
+    reports = hold(50, 60, 0.1) + [(report(50, 60, event=LIFTED, gesture=0x05), 0.1)]
+    assert gestures(reader, reports) == [TouchEvent(Gesture.TAP, 50, 60)]
+
+
+def test_long_press_s_0_leaves_it_to_the_chip():
+    reader = ReportReader(long_press_s=0)
+    reports = [(report(100, 120, gesture=0x0C), 2.0 + i * 0.012) for i in range(20)]
+    assert gestures(reader, reports) == [TouchEvent(Gesture.LONG_PRESS, 100, 120)]
+
+
+def test_long_press_timer_needs_a_new_touch_to_fire_again():
+    timer = LongPressTimer(hold_s=0.5)
+    fired = [timer.update(True, 10, 10, t / 100) for t in range(200)]  # 2 s held
+    assert sum(e is not None for e in fired) == 1
+    timer.update(False, 0, 0, 2.0)
+    fired = [timer.update(True, 10, 10, 2.1 + t / 100) for t in range(60)]
+    assert sum(e is not None for e in fired) == 1
+
+
+def test_window_long_press_follows_config():
+    assert classify(0, 0, 0.5, long_press_s=0.4) is Gesture.LONG_PRESS
+    assert classify(0, 0, 0.5, long_press_s=0.8) is Gesture.TAP

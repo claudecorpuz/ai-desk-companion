@@ -151,6 +151,9 @@ class TouchConfig(StrictModel):
     driver: Literal["auto", "cst816s", "window", "memory", "none"] = "auto"
     i2c_bus: int = Field(default=1, ge=0)                # /dev/i2c-1 = pins 3 (SDA) and 5 (SCL)
     address: int = Field(default=0x15, ge=0x03, le=0x77)  # CST816S; i2cdetect showed 15
+    # Hold this long = long press. 0 = let the chip decide (~2 s on the CST816T, but far
+    # fewer I2C reads: only worth it on a slow board like a Pi Zero)
+    long_press_s: float = Field(default=0.8, ge=0, le=5)
     pins: TouchPins = Field(default_factory=TouchPins)
 
 

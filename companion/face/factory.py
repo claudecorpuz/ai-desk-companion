@@ -51,7 +51,7 @@ def make_touch(config: TouchConfig, display_config: DisplayConfig, display: Disp
 
         if not isinstance(display, WindowDisplay):
             raise ValueError("touch.driver: window needs display.driver: window")
-        return WindowTouch(display)
+        return WindowTouch(display, config.long_press_s)
     if driver == "memory":
         return MemoryTouch()
     return None

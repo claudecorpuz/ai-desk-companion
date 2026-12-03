@@ -14,7 +14,8 @@ from collections.abc import Callable
 
 from companion.config import TouchConfig
 from companion.face.gc9a01 import find_gpio_chip
-from companion.face.touch import Gesture, OnTouch, RepeatFilter, TouchEvent, unrotate
+from companion.face.touch import (Gesture, LongPressTimer, OnTouch, RepeatFilter, TouchEvent,
+                                  unrotate)
 
 # Registers (addresses inside the chip), from the CST816S register sheet
 GESTURE = 0x01      # 6 bytes from here: gesture, finger count, X high, X low, Y high, Y low
@@ -22,9 +23,13 @@ CHIP_ID = 0xA7
 MOTION_MASK = 0xEC  # bit 0 = report double taps (off after every reset)
 IRQ_CTL = 0xFA      # what rings the TP_INT doorbell
 
-# Gesture mode, as in Waveshare's demo: ring the doorbell once per recognised gesture
-# (bit 4, EnMotion) and only once for a long press (bit 0, OnceWLP), not every few ms.
+# What rings the doorbell, as in Waveshare's demo:
+# gesture mode: only recognised gestures (bit 4, EnMotion; bit 0, OnceWLP = long press
+#   once, which the CST816T ignores)
+# mixed mode: also while a finger is down (bit 6, EnTouch, every ~10 ms) and when it
+#   lands or lifts (bit 5, EnChange), so we can time long presses ourselves
 IRQ_ON_GESTURE = 0x11
+IRQ_ON_TOUCH_AND_GESTURE = 0x71
 DOUBLE_TAP_ON = 0x01
 
 # Tested 4 Dec 2026: ours is a CST816T. It ignores OnceWLP and keeps reporting a long
@@ -44,6 +49,18 @@ GESTURES = {
 }
 
 
+LIFTED = 1  # the 'event' in the top 2 bits of the X-high byte: 0 down, 1 lifted, 2 contact
+
+
+def finger_down(data: bytes | list[int]) -> bool:
+    """Is a finger on the screen in this report? Finger count > 0, and not a 'lifted' report."""
+    return data[1] > 0 and (data[2] >> 6) != LIFTED
+
+
+def position(data: bytes | list[int]) -> tuple[int, int]:
+    return ((data[2] & 0x0F) << 8) | data[3], ((data[4] & 0x0F) << 8) | data[5]
+
+
 def decode(data: bytes | list[int]) -> TouchEvent | None:
     """The 6 bytes read from register 0x01 -> a TouchEvent (None = no gesture we know).
 
@@ -53,9 +70,36 @@ def decode(data: bytes | list[int]) -> TouchEvent | None:
     gesture = GESTURES.get(data[0])
     if gesture is None:
         return None
-    x = ((data[2] & 0x0F) << 8) | data[3]
-    y = ((data[4] & 0x0F) << 8) | data[5]
-    return TouchEvent(gesture, x, y)
+    return TouchEvent(gesture, *position(data))
+
+
+class ReportReader:
+    """Turns the chip's reports into gestures (panel coordinates). No hardware in here,
+    so tests can feed it bytes.
+
+    long_press_s > 0: we time long presses ourselves and ignore the chip's late one.
+    long_press_s = 0: the chip decides everything (gesture mode).
+    """
+
+    def __init__(self, long_press_s: float):
+        self._repeats = RepeatFilter()
+        self._long_press = LongPressTimer(long_press_s) if long_press_s > 0 else None
+
+    def read(self, data: bytes | list[int], now: float) -> list[TouchEvent]:
+        events = []
+        if self._long_press is not None:
+            x, y = position(data)
+            held = self._long_press.update(finger_down(data), x, y, now)
+            if held:
+                events.append(held)
+        event = decode(data)
+        if event is None:
+            return events
+        if self._long_press is not None and event.gesture is Gesture.LONG_PRESS:
+            return events  # the chip's own long press, ~2 s late: we've done ours
+        if self._repeats.fresh(event.gesture, now):
+            events.append(event)
+        return events
 
 
 class CST816STouch:
@@ -72,7 +116,9 @@ class CST816STouch:
         self.report = report
         self._on_touch: OnTouch | None = None
         self._callback = None
-        self._repeats = RepeatFilter()
+        self._reader = ReportReader(config.long_press_s)
+        self._irq_mode = IRQ_ON_TOUCH_AND_GESTURE if config.long_press_s > 0 else IRQ_ON_GESTURE
+        self.on_raw: Callable[[list[int]], None] | None = None  # see every report (touch --raw)
 
         self._bus = None
         self._gpio = lgpio.gpiochip_open(find_gpio_chip(lgpio))
@@ -91,7 +137,7 @@ class CST816STouch:
         # Straight after reset the chip is awake for a moment: set it up before it dozes off
         chip_id = self._read_byte(CHIP_ID)
         self._bus.write_byte_data(self.address, MOTION_MASK, DOUBLE_TAP_ON)
-        self._bus.write_byte_data(self.address, IRQ_CTL, IRQ_ON_GESTURE)
+        self._bus.write_byte_data(self.address, IRQ_CTL, self._irq_mode)
         return KNOWN_CHIPS.get(chip_id, f"unknown chip 0x{chip_id:02X}")
 
     def _read_byte(self, register: int, tries: int = 5) -> int:
@@ -125,12 +171,12 @@ class CST816STouch:
         except OSError as error:  # a missed read shouldn't kill the whole app
             self.report(f"[touch] couldn't read the chip: {error}")
             return
-        event = decode(data)
-        if event is None or self._on_touch is None:
-            return
-        if not self._repeats.fresh(event.gesture, time.monotonic()):
-            return
-        self._on_touch(unrotate(event, self.rotation, self.width, self.height))
+        if self.on_raw:
+            self.on_raw(data)
+        for event in self._reader.read(data, time.monotonic()):
+            if self._on_touch is None:
+                return
+            self._on_touch(unrotate(event, self.rotation, self.width, self.height))
 
     def close(self) -> None:
         self._on_touch = None

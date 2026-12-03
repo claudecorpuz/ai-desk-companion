@@ -90,6 +90,7 @@ touch:
   driver: auto            # auto (touch chip on the Pi, mouse clicks in the window on the PC) | cst816s | window | memory | none
   i2c_bus: 1              # /dev/i2c-1 = pins 3 (SDA) and 5 (SCL)
   address: 0x15           # CST816S; `i2cdetect -y 1` shows 15 while you touch the screen
+  long_press_s: 0.8       # hold this long = long press (0 = let the chip decide, ~2 s)
   pins:                   # BCM GPIO numbers, not physical pin numbers
     interrupt: 4          #   TP_INT, physical pin 7
     rst: 17               #   TP_RST, physical pin 11

@@ -80,6 +80,38 @@ class RepeatFilter:
         return not repeat
 
 
+class LongPressTimer:
+    """Our own long press, because the CST816T waits ~2 s before it calls one.
+
+    Feed it every report while a finger is down. It fires once, when the finger has
+    stayed within slop_px of where it landed for hold_s seconds. Moving further
+    cancels it for this touch, so a slow swipe never becomes a long press.
+    """
+
+    def __init__(self, hold_s: float, slop_px: int = 15):
+        self.hold_s, self.slop_px = hold_s, slop_px
+        self._start: tuple[int, int, float] | None = None  # where and when the finger landed
+        self._done = False  # fired or cancelled: nothing more for this touch
+
+    def update(self, down: bool, x: int, y: int, now: float) -> TouchEvent | None:
+        if not down:
+            self._start = None  # finger lifted: ready for the next touch
+            return None
+        if self._start is None:
+            self._start, self._done = (x, y, now), False
+            return None
+        start_x, start_y, landed_at = self._start
+        if self._done:
+            return None
+        if max(abs(x - start_x), abs(y - start_y)) > self.slop_px:
+            self._done = True  # it's moving: a swipe, not a press
+            return None
+        if now - landed_at >= self.hold_s:
+            self._done = True
+            return TouchEvent(Gesture.LONG_PRESS, start_x, start_y)
+        return None
+
+
 def call_on_loop(loop: asyncio.AbstractEventLoop, on_touch: OnTouch) -> OnTouch:
     """Wrap on_touch so it runs on the asyncio loop instead of the driver's thread.
 
