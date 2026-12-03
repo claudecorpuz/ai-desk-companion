@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>July screen wiring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm bench card: exact, no decoration, readable with jumper wires in hand.
+   IDEA: the Pi's own silkscreen: a green board, gold pins, white printed labels.
+   PICTURE: the 40-pin header drawn as you hold it, each used pin tagged with the screen's label.
+   COLOUR and TYPE: PCB green field, gold pins; red power, grey ground, blue screen, violet touch. Inter Tight + Inter.
+   LAYOUT: title, the board picture, then the table, checklist, and power off/on steps in one column. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1512);--ink:light-dark(#10201a,#e7efe9);--muted:light-dark(#4d5f57,#9fb2a8);--line:light-dark(#d7e1dc,#24352e);--pcb:#0d4a35;--pcb2:#0a3d2b;--silk:#f1f6f3;--gold:#d9b25a;--power:#e5484d;--ground:#8a9590;--screen:#3b8cf6;--touch:#b06cf2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:760px;margin:0 auto}
+h1{font:700 clamp(30px,5vw,44px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 10px;text-wrap:balance}
+h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:36px 0 10px}
+.lede{color:var(--muted);margin:0;max-width:62ch}
+.board{background:var(--pcb);color:var(--silk)}
+.board figure{margin:0 auto;max-width:520px}
+.board svg{width:100%;height:auto;display:block}
+.board figcaption{font-size:14px;opacity:.85;margin-top:10px}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;margin-top:14px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--c)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:14px}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--c)}
+ol,ul{padding-left:1.3em}li{margin:6px 0}
+.warn{border-left:4px solid var(--power);padding:10px 14px;background:light-dark(#fff3f3,#2a1516);border-radius:4px}
+code{font:14px/1.4 ui-monospace,Consolas,monospace;background:light-dark(#eef3f0,#1a2721);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Wiring July's round screen</h1>
+  <p class="lede">Waveshare 1.28" Touch LCD (GC9A01 screen + CST816S touch) to the Raspberry Pi 5. Twelve wires: eight for the screen, four for touch. Go by the label printed on the screen's board, not the wire colour.</p>
+</div></section>
+
+<section class="band board"><div class="wrap">
+  <figure>
+    <svg id="hdr" role="img" aria-label="Raspberry Pi 5 GPIO header seen from above, header on the right edge, USB ports at the bottom. Pins 1, 3, 5, 7, 11, 13, 19, 23 on the inner column and 6, 12, 22, 24 on the edge column connect to the screen."></svg>
+    <figcaption>Hold the Pi with the GPIO header down the right-hand edge and the USB and Ethernet ports pointing at you. Pin 1 is the top-left pin of the header; it also has a square solder pad underneath. Inner column = odd pins, edge column = even pins.</figcaption>
+  </figure>
+  <div class="key">
+    <span style="--c:var(--power)">Power 3.3V</span>
+    <span style="--c:var(--ground)">Ground</span>
+    <span style="--c:var(--screen)">Screen (SPI + control)</span>
+    <span style="--c:var(--touch)">Touch (I2C + control)</span>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Wire by wire</h2>
+  <table class="stack">
+    <thead><tr><th>Screen label</th><th>Pi pin</th><th>GPIO</th><th>What it does</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p style="color:var(--muted);font-size:14px">If the screen's cable has a <b>MISO</b> wire, leave it unconnected: the screen never sends data back.</p>
+
+  <h2>Before you power on</h2>
+  <ul>
+    <li><b>VCC is on pin 1 (3.3V), GND on pin 6.</b> Not pin 2 or 4: those are 5V.</li>
+    <li>Each wire is on its own pin, none is one pin off. Count from pin 1 for every wire.</li>
+    <li>ReSpeaker stays plugged in. Camera and servo driver stay unplugged for now.</li>
+  </ul>
+
+  <h2>Turning the Pi off and on</h2>
+  <div class="warn"><b>Never wire with power connected.</b> One stray jumper on 5V can damage a GPIO pin or the screen.</div>
+  <ol>
+    <li>Off: <code>ssh adrianclaude@acnc.local</code>, then <code>sudo shutdown -h now</code>. No SSH? Press the Pi 5's power button <b>once, briefly</b> (holding it forces power off, like pulling the plug).</li>
+    <li>Wait until the green LED stops flashing, about 10 seconds.</li>
+    <li>Unplug the USB-C power cable, then wire.</li>
+    <li>On: check the list above, plug the power back in, wait about 30 seconds, and SSH in.</li>
+  </ol>
+
+  <h2>Why two kinds of wire?</h2>
+  <p>The <b>screen uses SPI</b>: fast and one-way, with its own chip-select line, good for pushing a 115 KB frame many times a second. <b>Touch uses I2C</b>: two slow shared wires where every device has an address (touch is <code>0x15</code>). The PiicoDev servo driver will share those same two wires later at its own address.</p>
+</div></section>
+
+<script>
+{
+const PINS = {
+  1:["VCC","3.3V","power","Power for the screen. 3.3V only."],
+  3:["TP_SDA","GPIO2","touch","Touch I2C data"],
+  5:["TP_SCL","GPIO3","touch","Touch I2C clock"],
+  6:["GND","Ground","ground","Ground (0V)"],
+  7:["TP_INT","GPIO4","touch","Touch tells the Pi \"I was touched\""],
+  11:["TP_RST","GPIO17","touch","Touch reset"],
+  12:["BL","GPIO18","screen","Backlight brightness (PWM)"],
+  13:["RST","GPIO27","screen","Screen reset"],
+  19:["DIN","GPIO10","screen","SPI data to the screen (MOSI)"],
+  22:["DC","GPIO25","screen","Data or command flag"],
+  23:["CLK","GPIO11","screen","SPI clock (SCLK)"],
+  24:["CS","GPIO8","screen","SPI chip select (CE0)"]
+};
+const COL = {power:"#e5484d",ground:"#8a9590",screen:"#3b8cf6",touch:"#b06cf2"};
+const W=492, top=78, pitch=33, xo=282, xe=318, r=11;
+const H = top + 20*pitch + 40;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+let g = "";
+// board body and header block
+g += `<rect x="10" y="20" width="${xe+22-10}" height="${H-30}" rx="14" fill="#0a3d2b" stroke="#f1f6f3" stroke-opacity=".35"/>`;
+g += `<rect x="${xo-20}" y="${top-22}" width="${xe-xo+40}" height="${20*pitch+12}" rx="4" fill="#06261b" stroke="#d9b25a" stroke-opacity=".6"/>`;
+g += `<text x="${xe+30}" y="40" fill="#f1f6f3" font-size="13" opacity=".8">board edge →</text>`;
+g += `<text x="30" y="48" fill="#f1f6f3" font-size="14" opacity=".8">microSD end ↑</text>`;
+g += `<text x="30" y="${H-20}" fill="#f1f6f3" font-size="14" opacity=".8">USB + Ethernet ↓</text>`;
+g += `<text x="${(xo+xe)/2}" y="${top-30}" fill="#f1f6f3" font-size="12" text-anchor="middle" opacity=".8">GPIO header</text>`;
+for (let row=0; row<20; row++){
+  const y = top + row*pitch;
+  for (const [n,x,side] of [[2*row+1,xo,-1],[2*row+2,xe,1]]){
+    const p = PINS[n];
+    const fill = p ? COL[p[2]] : "#d9b25a";
+    const op = p ? 1 : .45;
+    if (p){
+      const lx = side<0 ? x-r-14 : x+r+14;
+      const pw = 138, px = side<0 ? lx-pw : lx;
+      g += `<line x1="${x+side*r}" y1="${y}" x2="${lx}" y2="${y}" stroke="${fill}" stroke-width="3"/>`;
+      g += `<rect x="${px}" y="${y-13}" width="${pw}" height="26" rx="13" fill="${fill}"/>`;
+      g += `<text x="${px+12}" y="${y+5}" fill="#fff" font-size="14" font-weight="700">${esc(p[0])}</text>`;
+      g += `<text x="${px+pw-12}" y="${y+5}" fill="#fff" font-size="12" text-anchor="end" opacity=".92">${esc(p[1])}</text>`;
+    }
+    if (n===1) g += `<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" fill="${fill}" stroke="#fff" stroke-width="2"/>`;
+    else g += `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" opacity="${op}"${p?' stroke="#fff" stroke-width="2"':''}/>`;
+    g += `<text x="${x}" y="${y+4}" fill="${p?'#fff':'#06261b'}" font-size="10.5" font-weight="700" text-anchor="middle">${n}</text>`;
+  }
+}
+const s = document.getElementById("hdr");
+s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+s.innerHTML = g;
+document.getElementById("rows").innerHTML = Object.entries(PINS).map(([n,p]) =>
+  `<tr><td><span class="dot" style="--c:${COL[p[2]]}"></span><b>${esc(p[0])}</b></td><td class="n">${n}</td><td>${esc(p[1])}</td><td>${esc(p[3])}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>
