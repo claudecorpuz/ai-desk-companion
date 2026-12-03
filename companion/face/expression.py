@@ -32,6 +32,8 @@ MOODS: dict[str, Expression] = {
     "sleepy": Expression(eye_open=0.15, look_y=0.4, brow_raise=-0.3, mouth_curve=0.1,
                          extra="zzz"),
     "love": Expression(eye_happy=0.9, mouth_curve=0.7, blush=0.8, extra="heart"),
+    # Not moods the brain picks: looks the face controller uses for July's states
+    "listening": Expression(eye_size=1.1, brow_raise=0.3, mouth_curve=0.35),
 }
 
 

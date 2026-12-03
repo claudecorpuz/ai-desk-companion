@@ -32,8 +32,10 @@ def smoothstep(t: float) -> float:
 
 class Animator:
     def __init__(self, display: Display, config: FaceConfig, renderer: FaceRenderer | None = None,
-                 clock: Callable[[], float] = time.monotonic, rng: random.Random | None = None):
+                 clock: Callable[[], float] = time.monotonic, rng: random.Random | None = None,
+                 report: Callable[[str], None] = print):
         self.display, self.config = display, config
+        self.report = report
         self.renderer = renderer or FaceRenderer(display.width, display.height)
         self.clock = clock
         self.rng = rng or random.Random()
@@ -177,7 +179,12 @@ class Animator:
             if frame != self._last_drawn:
                 # Drawing (~10 ms) and sending (~30 ms) happen on a worker thread, so
                 # the mic, wake word and audio keep running meanwhile
-                await asyncio.to_thread(self._draw, *frame)
+                try:
+                    await asyncio.to_thread(self._draw, *frame)
+                except Exception as error:
+                    # A broken screen must never stop July talking: say so once, stop drawing
+                    self.report(f"[face] drawing failed, face stopped: {error}")
+                    break
                 self._last_drawn = frame
                 self.frames_drawn += 1
             next_tick += period

@@ -55,7 +55,7 @@ conversation:
   beep: true              # beep after the wake word
 
 display:
-  driver: auto            # auto (screen on the Pi, window on the PC) | gc9a01 | window | memory (tests)
+  driver: auto            # auto (screen on the Pi, window on the PC) | gc9a01 | window | memory (tests) | none
   width: 240              # pixels
   height: 240
   shape: round            # round | rect: the face keeps inside the circle on a round screen
@@ -80,3 +80,4 @@ face:
   glance_min_s: 2
   glance_max_s: 7
   breathe_px: 1.5         # slow up-down bob in pixels (0 = off)
+  sleepy_after_min: 5     # after this many quiet minutes July looks sleepy (0 = never)

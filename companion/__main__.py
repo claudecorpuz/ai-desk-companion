@@ -7,6 +7,7 @@ from companion.brain.anthropic_brain import AnthropicBrain
 from companion.config import load_config
 from companion.ears.factory import make_stt
 from companion.ears.openwakeword_wake import OpenWakeWord
+from companion.face.runtime import Face
 from companion.events import (EventBus, Problem, ReplyDone, ReplySentence, StateChanged,
                               UserSaid, WakeHeard)
 from companion.mouth.factory import make_tts
@@ -40,8 +41,13 @@ async def main() -> None:
         brain=AnthropicBrain(config.brain, persona),
         tts=make_tts(config.tts),
     )
+    face = Face.start(config, bus)  # subscribes to the bus; the orchestrator doesn't know
     print(f"Ready. Say the wake word ('{config.wake.model}'). Ctrl+C to stop.")
-    await orchestrator.run()
+    try:
+        await orchestrator.run()
+    finally:
+        if face:
+            await face.close()  # blank the screen and switch the backlight off
 
 
 if __name__ == "__main__":

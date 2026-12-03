@@ -93,7 +93,7 @@ class DisplayPins(StrictModel):
 
 class DisplayConfig(StrictModel):
     # auto = the real screen if this machine has SPI (the Pi), else a window (the PC)
-    driver: Literal["auto", "gc9a01", "window", "memory"] = "auto"
+    driver: Literal["auto", "gc9a01", "window", "memory", "none"] = "auto"  # none = no face
     width: int = Field(default=240, gt=0, le=2000)
     height: int = Field(default=240, gt=0, le=2000)
     shape: Literal["round", "rect"] = "round"
@@ -116,6 +116,7 @@ class FaceConfig(StrictModel):
     glance_min_s: float = Field(default=2.0, gt=0)
     glance_max_s: float = Field(default=7.0, gt=0)
     breathe_px: float = Field(default=1.5, ge=0, le=10)   # slow up-down bob, in pixels (0 = off)
+    sleepy_after_min: float = Field(default=5, ge=0)      # idle this long -> sleepy face (0 = never)
 
     @model_validator(mode="after")
     def ranges_in_order(self) -> "FaceConfig":
