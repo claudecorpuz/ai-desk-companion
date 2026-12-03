@@ -3,17 +3,20 @@
   python -m companion.face test    colour fills, test pattern, frame speed, backlight fade
   python -m companion.face sheet   all moods side by side -> data/face-sheet.png
   python -m companion.face moods   show each mood on the display for 2 seconds
+  python -m companion.face demo    the animated face: moods, blinking, glancing, talking
 
 Uses the real screen on the Pi and a preview window on the PC (display.driver: auto);
 --driver overrides it.
 """
 import argparse
+import asyncio
 import time
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 from companion.config import DisplayConfig, load_config
+from companion.face.animator import Animator
 from companion.face.display import Display
 from companion.face.expression import MOODS
 from companion.face.factory import make_display, pick_driver
@@ -88,13 +91,38 @@ def show_moods(display: Display) -> None:
         time.sleep(2)
 
 
+async def demo(display: Display, face_config) -> None:
+    """Each mood for a few seconds: quiet first (blinks, glances), then talking."""
+    animator = Animator(display, face_config)
+    task = asyncio.create_task(animator.run())
+    start = time.perf_counter()
+    try:
+        for round_ in range(2):
+            for mood in MOODS:
+                animator.set_mood(mood)
+                print(f"{mood}: listening...", end="", flush=True)
+                await asyncio.sleep(2.5)
+                animator.set_talking(True)
+                print(" talking")
+                await asyncio.sleep(2.0)
+                animator.set_talking(False)
+            seconds = time.perf_counter() - start
+            drawn = max(1, animator.frames_drawn)
+            print(f"-- {drawn / seconds:.1f} frames/s drawn (others skipped: nothing moved), "
+                  f"{animator.draw_seconds / drawn * 1000:.1f} ms to draw + send each")
+    finally:
+        animator.stop()
+        await task
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Try July's face")
-    p.add_argument("command", choices=["test", "sheet", "moods"])
+    p.add_argument("command", choices=["test", "sheet", "moods", "demo"])
     p.add_argument("--driver", choices=["gc9a01", "window"], help="override display.driver")
     a = p.parse_args()
 
-    config = load_config().display
+    app_config = load_config()
+    config = app_config.display
     if a.command == "sheet":
         print(f"Saved {make_sheet(config)}")
         return
@@ -103,7 +131,12 @@ def main() -> None:
     print(f"Display: {pick_driver(config)} ({config.width}x{config.height}, {config.shape})")
     display = make_display(config)
     try:
-        run_test(display) if a.command == "test" else show_moods(display)
+        if a.command == "test":
+            run_test(display)
+        elif a.command == "moods":
+            show_moods(display)
+        else:
+            asyncio.run(demo(display, app_config.face))
         print("Done.")
     finally:
         display.close()

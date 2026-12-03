@@ -31,13 +31,14 @@ class FaceRenderer:
         self.palette = palette
         self.quality = quality
         self.size = min(width, height) * quality  # pixels per face unit, while drawing big
+        self._dy = 0.0  # whole-face nudge up/down (breathing), in face units
 
     # --- helpers: face units -> pixels on the big canvas ---------------------------
     def _x(self, u: float) -> float:
         return (self.width * self.quality - self.size) / 2 + u * self.size
 
     def _y(self, u: float) -> float:
-        return (self.height * self.quality - self.size) / 2 + u * self.size
+        return (self.height * self.quality - self.size) / 2 + (u + self._dy) * self.size
 
     def _px(self, u: float) -> float:
         return u * self.size
@@ -51,7 +52,9 @@ class FaceRenderer:
             d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=colour)
 
     # --- the face --------------------------------------------------------------------
-    def render(self, e: Expression) -> Image.Image:
+    def render(self, e: Expression, nudge_px: int = 0) -> Image.Image:
+        """Draw e. nudge_px moves the whole face down (negative = up), in screen pixels."""
+        self._dy = nudge_px / min(self.width, self.height)
         big = Image.new("RGB", (self.width * self.quality, self.height * self.quality),
                         self.palette.background)
         d = ImageDraw.Draw(big)

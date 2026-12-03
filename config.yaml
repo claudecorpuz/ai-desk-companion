@@ -69,3 +69,14 @@ display:
     rst: 27               #   physical pin 13
     bl: 18                #   physical pin 12
   window_scale: 2         # PC preview window size: 2 = twice the real screen
+
+face:
+  fps: 20                 # frames per second; the screen manages ~34 at 40 MHz
+  mood_seconds: 0.3       # how long a change of mood takes
+  blink_min_s: 2          # a blink every 2 to 6 seconds, at random
+  blink_max_s: 6
+  double_blink: 0.2       # chance (0 to 1) that a blink is a double blink
+  glance: true            # look around now and then when nobody is talking
+  glance_min_s: 2
+  glance_max_s: 7
+  breathe_px: 1.5         # slow up-down bob in pixels (0 = off)

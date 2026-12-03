@@ -106,6 +106,24 @@ class DisplayConfig(StrictModel):
     window_scale: int = Field(default=2, ge=1, le=4)  # PC preview: 2 = twice the real size
 
 
+class FaceConfig(StrictModel):
+    fps: int = Field(default=20, ge=1, le=60)            # frames per second (screen max ~34)
+    mood_seconds: float = Field(default=0.3, ge=0, le=5)  # how long a change of mood takes
+    blink_min_s: float = Field(default=2.0, gt=0)         # a blink every 2..6 s, at random
+    blink_max_s: float = Field(default=6.0, gt=0)
+    double_blink: float = Field(default=0.2, ge=0, le=1)  # chance a blink is a double blink
+    glance: bool = True                                   # look around now and then when idle
+    glance_min_s: float = Field(default=2.0, gt=0)
+    glance_max_s: float = Field(default=7.0, gt=0)
+    breathe_px: float = Field(default=1.5, ge=0, le=10)   # slow up-down bob, in pixels (0 = off)
+
+    @model_validator(mode="after")
+    def ranges_in_order(self) -> "FaceConfig":
+        if self.blink_min_s > self.blink_max_s or self.glance_min_s > self.glance_max_s:
+            raise ValueError("each *_min_s must be no bigger than its *_max_s")
+        return self
+
+
 class AppConfig(StrictModel):
     brain: BrainConfig
     persona: PersonaConfig
@@ -115,6 +133,7 @@ class AppConfig(StrictModel):
     tts: TtsConfig
     conversation: ConversationConfig
     display: DisplayConfig = Field(default_factory=DisplayConfig)
+    face: FaceConfig = Field(default_factory=FaceConfig)
 
 
 def load_config(path: str | Path = "config.yaml") -> AppConfig:
