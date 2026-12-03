@@ -13,9 +13,9 @@ async def chat() -> None:
     persona = config.persona.file.read_text(encoding="utf-8")
     brain = AnthropicBrain(config.brain, persona)
     history: list[Turn] = []
-    keep = config.brain.history_turns * 2      # a turn = your line + Inday's reply
+    keep = config.brain.history_turns * 2      # a turn = your line + July's reply
 
-    print("Chat with Inday. Type 'quit' to stop.\n")
+    print("Chat with July. Type 'quit' to stop.\n")
     while True:
         line = (await asyncio.to_thread(input, "You: ")).strip()
         if line.lower() in ("quit", "exit"):
@@ -27,7 +27,7 @@ async def chat() -> None:
         splitter = TagSplitter(config.persona.moods, config.persona.langs)
         raw: list[str] = []                    # the full reply, tag included
 
-        print("Inday: ", end="", flush=True)
+        print("July: ", end="", flush=True)
         async for piece in brain.think(history):
             raw.append(piece)
             print(splitter.feed(piece), end="", flush=True)

@@ -11,5 +11,5 @@ class Turn:
 
 class Brain(Protocol):
     def think(self, history: list[Turn]) -> AsyncIterator[str]:
-        """Stream Inday's reply, piece by piece, for this conversation."""
+        """Stream July's reply, piece by piece, for this conversation."""
         ...

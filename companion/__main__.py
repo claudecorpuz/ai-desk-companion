@@ -18,8 +18,8 @@ def console_log(bus: EventBus) -> None:
     bus.subscribe(StateChanged, lambda e: print(f"  [{e.state.value}]"))
     bus.subscribe(WakeHeard, lambda e: print(f"Wake word ({e.score:.2f})"))
     bus.subscribe(UserSaid, lambda e: print(f"You ({e.via}): {e.text}"))
-    bus.subscribe(ReplySentence, lambda e: print(f"Inday ({e.mood}, {e.lang}): {e.text}"))
-    bus.subscribe(ReplyDone, lambda e: print("Inday ignored that.") if e.ignored else None)
+    bus.subscribe(ReplySentence, lambda e: print(f"July ({e.mood}, {e.lang}): {e.text}"))
+    bus.subscribe(ReplyDone, lambda e: print("July ignored that.") if e.ignored else None)
     bus.subscribe(Problem, lambda e: print(f"[problem in {e.where}] {e.message}"))
 
 
@@ -29,7 +29,7 @@ async def main() -> None:
     bus = EventBus()
     console_log(bus)
 
-    print("Waking Inday up...")
+    print("Waking July up...")
     persona = config.persona.file.read_text(encoding="utf-8")
     orchestrator = Orchestrator(
         config, bus,
@@ -48,4 +48,4 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("Inday is going to sleep. Bye!")
+        print("July is going to sleep. Bye!")

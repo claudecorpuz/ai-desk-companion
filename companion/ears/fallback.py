@@ -8,7 +8,7 @@ from companion.ears.base import SpeechToText, Transcript
 class FallbackSpeechToText:
     """Use the main engine; if it fails (no internet, quota used up), use the backup.
 
-    The backup is only built the first time it's needed, so a healthy Inday
+    The backup is only built the first time it's needed, so a healthy July
     never pays its loading time or memory.
     """
 

@@ -9,7 +9,7 @@ from companion.config import WakeConfig
 
 
 def is_model_file(model: str) -> bool:
-    """A trained model file (like data/wakeword/hey_inday.onnx), not a built-in name."""
+    """A trained model file (like data/wakeword/hey_july.onnx), not a built-in name."""
     return model.endswith(".onnx")
 
 

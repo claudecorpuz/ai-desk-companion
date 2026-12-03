@@ -72,8 +72,9 @@ class TtsConfig(StrictModel):
         default_factory=lambda: {"en": "piper", "tl": "azure", "taglish": "azure"}
     )
     backup: Literal["piper", "azure"] = "piper"  # used when the chosen engine fails
-    piper_voice: str = "en_GB-alba-medium"
-    azure_voice: str = "fil-PH-BlessicaNeural"
+    piper_voice: str = "en_GB-alan-medium"
+    azure_voice: str = "fil-PH-AngeloNeural"
+    azure_pitch: int = Field(default=0, ge=-50, le=50)  # percent; 0 = the voice's own pitch
     voices_dir: Path = Path("data/voices")     # downloaded Piper voices (git-ignored)
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
 

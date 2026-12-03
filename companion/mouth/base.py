@@ -13,7 +13,7 @@ class Speech:
 
 class TextToSpeech(Protocol):
     async def synthesize(self, text: str, lang: str = "en") -> Speech:
-        """Turn text into Inday's voice. Doesn't play it: AudioOut does that.
+        """Turn text into July's voice. Doesn't play it: AudioOut does that.
 
         lang is the brain's tag for the sentence (en / tl / taglish), so a router
         can choose the right voice.

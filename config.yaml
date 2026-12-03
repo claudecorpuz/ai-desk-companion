@@ -4,10 +4,10 @@ brain:
   deep_model: claude-sonnet-5-5  # harder or deeper chats (used later)
   effort: low                  # low | medium | high: how hard it thinks
   max_tokens: 1024             # covers thinking + the spoken reply
-  history_turns: 20            # how many past turns Inday remembers
+  history_turns: 20            # how many past turns July remembers
 
 persona:
-  file: prompts/inday-persona.md
+  file: prompts/july-persona.md
   moods: [neutral, happy, excited, curious, thinking, sad, surprised, sleepy, love]
   langs: [en, tl, taglish]
 
@@ -16,7 +16,7 @@ audio:
   output_device: Lite     # part of the speaker's name, as shown by `aplay -l`
   sample_rate: 16000      # samples per second; Whisper and openWakeWord expect 16 kHz
   channels: 2             # the ReSpeaker Lite records 2 channels
-  use_channel: 0          # which channel Inday listens to (0 = first)
+  use_channel: 0          # which channel July listens to (0 = first)
   frame_ms: 80            # mic chunk size; openWakeWord wants 80 ms
   volume: 0.1             # 0.0 (silent) to 1.0 (full); applied in software (0.1 suits the desk, set by ear)
 
@@ -27,7 +27,7 @@ stt:
   compute_type: int8      # int8 is fastest on the Pi's CPU
   beam_size: 1            # 1 is fastest; higher tries more guesses and picks the best
   threads: 4              # Pi 5 has 4 CPU cores
-  hint_words: [Inday, Adrian, Claude, Corpuz]  # names the engine should expect
+  hint_words: [July, Adrian, Claude, Corpuz]  # names the engine should expect
   max_seconds: 15         # longest a request may run (protects the free Azure quota)
   start_timeout_s: 5      # give up if nobody starts talking within this time
   end_silence_ms: 1200    # this much quiet after talking means "done" (800 cut Claude off at natural pauses)
@@ -35,20 +35,21 @@ stt:
   fallback_model: tiny    # local Whisper used if Azure fails (none to turn off)
 
 wake:
-  model: hey_jarvis       # built-in name, or a trained file like data/wakeword/hey_inday.onnx (step 8)
+  model: hey_jarvis       # built-in name, or a trained file like data/wakeword/hey_july.onnx (step 8)
   threshold: 0.5          # 0 to 1: higher = fewer false wakes, but may miss you
 
 tts:
   routes:                 # which engine speaks each language the brain tags
-    en: azure             #   one voice for everything (the Alba/Blessica switch was too noticeable); piper = on the Pi, offline
+    en: azure             #   one voice for everything (switching voices mid-chat was too noticeable); piper = on the Pi, offline
     tl: azure             #   azure = Azure neural voice (same key as the ears)
     taglish: azure
   backup: piper           # if the chosen engine fails (no internet, quota), this one speaks
-  piper_voice: en_GB-alba-medium   # Claude picked it by ear; samples in data/voice-samples
-  azure_voice: fil-PH-BlessicaNeural  # Claude picked it by ear from 5 Azure voices
+  piper_voice: en_GB-alan-medium   # male offline backup; samples in data/voice-samples/male
+  azure_voice: fil-PH-AngeloNeural # Claude picked it by ear from 6 male Azure voices + 5 tunings
+  azure_pitch: -6         # percent, -50 to 50: lower = deeper (Azure only; Piper can't change pitch)
   voices_dir: data/voices # downloaded voices live here (git-ignored)
-  speed: 1.0              # 0.5 (slow) to 2.0 (fast)
+  speed: 0.97             # 0.5 (slow) to 2.0 (fast); 0.97 = Angelo a touch more relaxed
 
 conversation:
-  follow_up_seconds: 5    # after Inday speaks, listen this long without the wake word (0 = off)
+  follow_up_seconds: 5    # after July speaks, listen this long without the wake word (0 = off)
   beep: true              # beep after the wake word

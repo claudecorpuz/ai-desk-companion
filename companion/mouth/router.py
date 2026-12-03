@@ -7,7 +7,7 @@ class VoiceRouter:
     """Pick a voice for each sentence by its language tag (en / tl / taglish).
 
     If the chosen voice fails (no internet, quota used up), the backup voice
-    says it instead, so Inday never goes silent.
+    says it instead, so July never goes silent.
     """
 
     def __init__(self, voices: dict[str, TextToSpeech], routes: dict[str, str],

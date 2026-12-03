@@ -130,7 +130,7 @@ def test_wake_model_can_be_a_name_or_a_file():
     from companion.ears.openwakeword_wake import is_model_file
 
     assert not is_model_file("hey_jarvis")
-    assert is_model_file("data/wakeword/hey_inday.onnx")
+    assert is_model_file("data/wakeword/hey_july.onnx")
 
 
 def test_missing_wake_model_file_gives_a_clear_error(tmp_path):

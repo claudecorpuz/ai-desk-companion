@@ -52,15 +52,15 @@ class Orchestrator:
             try:
                 via = await self._one_turn(via)
             except Exception as error:
-                # Never crash Inday: report it, and go back to waiting for the wake word
+                # Never crash July: report it, and go back to waiting for the wake word
                 self.bus.publish(Problem("conversation", str(error)))
                 via = "wake"
                 await asyncio.sleep(1)
 
     async def _one_turn(self, via: str) -> str:
         """Listen once and reply. Returns how the next turn starts: "wake" or "follow_up"."""
-        # The mic is open only while listening. Closing it while Inday speaks means the
-        # follow-up window never hears her own voice still waiting in the mic's queue.
+        # The mic is open only while listening. Closing it while July speaks means the
+        # follow-up window never hears his own voice still waiting in the mic's queue.
         async with aclosing(self.mic.frames()) as frames:
             if via == "wake":
                 self._set_state(State.IDLE)
@@ -88,7 +88,7 @@ class Orchestrator:
             await anext(frames)
 
     async def _reply(self, text: str, via: str) -> bool:
-        """Ask the brain and speak its reply sentence by sentence. True if Inday spoke."""
+        """Ask the brain and speak its reply sentence by sentence. True if July spoke."""
         self.history.append(Turn("user", f"{HEARD_VIA[via]} {text}"))
         self._set_state(State.THINKING)
 
@@ -127,7 +127,7 @@ class Orchestrator:
             await sentences.put(None)  # tell the workers there's nothing more
             await asyncio.gather(*workers)
 
-        keep = self.config.brain.history_turns * 2  # a turn = your line + Inday's reply
+        keep = self.config.brain.history_turns * 2  # a turn = your line + July's reply
         del self.history[: max(0, len(self.history) - keep)]
 
         tag = tags.tag

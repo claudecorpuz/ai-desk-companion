@@ -65,5 +65,5 @@ class EventBus:
             try:
                 handler(event)
             except Exception as error:
-                # One broken listener (say, the face) must never stop Inday talking
+                # One broken listener (say, the face) must never stop July talking
                 print(f"[bus] a {type(event).__name__} handler failed: {error}")

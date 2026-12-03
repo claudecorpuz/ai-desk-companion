@@ -19,7 +19,7 @@ class SoundDeviceAudioIn:
 
         def put(chunk: np.ndarray) -> None:
             # Runs on the asyncio thread. If we fall behind, drop the oldest
-            # chunk so Inday always hears what's happening now.
+            # chunk so July always hears what's happening now.
             if queue.full():
                 queue.get_nowait()
             queue.put_nowait(chunk)

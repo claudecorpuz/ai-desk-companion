@@ -28,13 +28,16 @@ class AzureTextToSpeech:
         self.voice = config.azure_voice
         self.locale = "-".join(config.azure_voice.split("-")[:2])  # e.g. "fil-PH"
         self.speed = config.speed
+        self.pitch = config.azure_pitch
 
     def _ssml(self, text: str) -> str:
-        # SSML is a small XML language for speech: it picks the voice and the speed.
+        # SSML is a small XML language for speech: it picks the voice, speed and pitch.
         # escape() turns characters like & and < into XML-safe text.
+        # {pitch:+d} always shows the sign: -6 -> "-6", 4 -> "+4" (SSML wants "+4%", not "4%").
         return (
             f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="{self.locale}">'
-            f'<voice name="{self.voice}"><prosody rate="{self.speed:.2f}">{escape(text)}</prosody></voice>'
+            f'<voice name="{self.voice}"><prosody rate="{self.speed:.2f}" pitch="{self.pitch:+d}%">'
+            f'{escape(text)}</prosody></voice>'
             f"</speak>"
         )
 

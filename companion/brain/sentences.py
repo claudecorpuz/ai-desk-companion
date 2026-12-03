@@ -8,7 +8,7 @@ SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
 class SentenceSplitter:
     """Feed streamed text in; get whole sentences out as soon as they're complete.
 
-    Lets Inday start speaking her first sentence while the brain is still
+    Lets July start speaking his first sentence while the brain is still
     writing the rest.
     """
 

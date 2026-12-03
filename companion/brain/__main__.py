@@ -24,5 +24,5 @@ async def main(question: str) -> None:
 
 if __name__ == "__main__":
     load_dotenv()
-    question = " ".join(sys.argv[1:]) or "Hi Inday, are you awake?"
+    question = " ".join(sys.argv[1:]) or "Hi July, are you awake?"
     asyncio.run(main(question))

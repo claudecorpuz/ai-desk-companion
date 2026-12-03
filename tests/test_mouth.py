@@ -51,8 +51,9 @@ def test_azure_ssml_escapes_text_and_sets_voice():
     from companion.mouth.azure_tts import AzureTextToSpeech
 
     tts = AzureTextToSpeech.__new__(AzureTextToSpeech)  # skip __init__ (no keys needed)
-    tts.voice, tts.locale, tts.speed = "fil-PH-BlessicaNeural", "fil-PH", 1.0
+    tts.voice, tts.locale, tts.speed, tts.pitch = "fil-PH-AngeloNeural", "fil-PH", 0.97, -6
     ssml = tts._ssml("Fish & chips <yum>")
-    assert 'name="fil-PH-BlessicaNeural"' in ssml and 'xml:lang="fil-PH"' in ssml
+    assert 'name="fil-PH-AngeloNeural"' in ssml and 'xml:lang="fil-PH"' in ssml
+    assert 'rate="0.97"' in ssml and 'pitch="-6%"' in ssml
     assert "Fish &amp; chips &lt;yum&gt;" in ssml
     assert TtsConfig().routes["taglish"] == "azure"
