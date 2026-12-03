@@ -125,12 +125,10 @@ class GC9A01Display:
         self._command(WRITE_PIXELS, to_rgb565(image))
 
     def set_brightness(self, percent: float) -> None:
+        # Always PWM, even at 0 and 100: lgpio refuses frequency 0 ("bad PWM micros"),
+        # and mixing gpio_write with a running PWM on the same pin is asking for trouble
         percent = max(0.0, min(100.0, percent))
-        if percent in (0.0, 100.0):  # plain on/off: no PWM flicker at the ends
-            self._lgpio.tx_pwm(self._gpio, self.pins.bl, 0, 0)  # stop any PWM first
-            self._lgpio.gpio_write(self._gpio, self.pins.bl, int(percent > 0))
-        else:
-            self._lgpio.tx_pwm(self._gpio, self.pins.bl, PWM_HZ, percent)
+        self._lgpio.tx_pwm(self._gpio, self.pins.bl, PWM_HZ, percent)
 
     def close(self) -> None:
         try:
