@@ -84,6 +84,28 @@ class ConversationConfig(StrictModel):
     beep: bool = True  # beep after the wake word
 
 
+class DisplayPins(StrictModel):
+    # BCM GPIO numbers (not physical pin numbers). Waveshare demo defaults.
+    dc: int = Field(default=25, ge=0, le=27)   # data/command flag
+    rst: int = Field(default=27, ge=0, le=27)  # reset
+    bl: int = Field(default=18, ge=0, le=27)   # backlight (PWM)
+
+
+class DisplayConfig(StrictModel):
+    # auto = the real screen if this machine has SPI (the Pi), else a window (the PC)
+    driver: Literal["auto", "gc9a01", "window", "memory"] = "auto"
+    width: int = Field(default=240, gt=0, le=2000)
+    height: int = Field(default=240, gt=0, le=2000)
+    shape: Literal["round", "rect"] = "round"
+    rotation: Literal[0, 90, 180, 270] = 0   # turn the picture to match how the screen is mounted
+    brightness: int = Field(default=100, ge=0, le=100)  # percent
+    spi_bus: int = Field(default=0, ge=0)
+    spi_device: int = Field(default=0, ge=0)  # chip select: 0 = CE0 (GPIO8)
+    spi_mhz: float = Field(default=40, gt=0, le=80)
+    pins: DisplayPins = Field(default_factory=DisplayPins)
+    window_scale: int = Field(default=2, ge=1, le=4)  # PC preview: 2 = twice the real size
+
+
 class AppConfig(StrictModel):
     brain: BrainConfig
     persona: PersonaConfig
@@ -92,6 +114,7 @@ class AppConfig(StrictModel):
     wake: WakeConfig
     tts: TtsConfig
     conversation: ConversationConfig
+    display: DisplayConfig = Field(default_factory=DisplayConfig)
 
 
 def load_config(path: str | Path = "config.yaml") -> AppConfig:

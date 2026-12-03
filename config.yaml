@@ -53,3 +53,19 @@ tts:
 conversation:
   follow_up_seconds: 5    # after July speaks, listen this long without the wake word (0 = off)
   beep: true              # beep after the wake word
+
+display:
+  driver: auto            # auto (screen on the Pi, window on the PC) | gc9a01 | window | memory (tests)
+  width: 240              # pixels
+  height: 240
+  shape: round            # round | rect: the face keeps inside the circle on a round screen
+  rotation: 0             # 0 | 90 | 180 | 270: turn the picture to match how the screen is mounted
+  brightness: 100         # backlight, percent
+  spi_bus: 0              # /dev/spidev0.0 = bus 0, device 0 (chip select CE0 = GPIO8)
+  spi_device: 0
+  spi_mhz: 40             # SPI clock; 40 MHz = about 23 ms per full frame in theory
+  pins:                   # BCM GPIO numbers, not physical pin numbers (see hardware/screen-wiring.html)
+    dc: 25                #   physical pin 22
+    rst: 27               #   physical pin 13
+    bl: 18                #   physical pin 12
+  window_scale: 2         # PC preview window size: 2 = twice the real screen
