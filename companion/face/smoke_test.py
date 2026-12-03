@@ -122,8 +122,7 @@ def test_pattern() -> Image.Image:
     d.rectangle((50, 50, 90, 90), fill="red")                   # top-left should be RED
     d.rectangle((150, 50, 190, 90), fill="lime")                # top-right GREEN
     d.rectangle((50, 150, 90, 190), fill="blue")                # bottom-left BLUE
-    d.text((100, 112), "July", fill="white", font_size=24, anchor="lm") if False else \
-        d.text((W // 2, H // 2), "July", fill="white", anchor="mm", font_size=28)
+    d.text((W // 2, H // 2), "July", fill="white", anchor="mm", font_size=28)
     return img
 
 
@@ -156,7 +155,7 @@ def main() -> None:
         for percent in list(range(100, 9, -5)) + list(range(10, 101, 5)):
             screen.backlight(percent)
             time.sleep(0.05)
-        print("Done. The pattern stays on screen; Ctrl+C is not needed.")
+        print("Done. The backlight may switch off as the script exits: that's normal.")
     finally:
         screen.close()
 
