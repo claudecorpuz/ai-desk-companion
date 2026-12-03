@@ -1,0 +1,33 @@
+# What to train. A friend's copy of July changes this file only.
+# Used by tools/wakeword/train.sh (run inside WSL2 Ubuntu or any Linux PC with an NVIDIA GPU).
+
+phrase: "hey July"          # spelled the way the synthetic voices should SAY it (see the step 8a log)
+model_name: hey_july        # output file: data/wakeword/hey_july.onnx
+
+# Phrases that sound close but must NOT wake July. openWakeWord also makes its own
+# sound-alike negatives automatically; these are extra ones we care about.
+negative_phrases:
+  - "July"                  # the month on its own, e.g. "in July"
+  - "hey Julie"
+  - "hey Julia"
+  - "hey jolly"
+  - "hey Judy"
+
+# Training size. Bigger = better model but slower. Rough times on an RTX 4070:
+# generate ~15-30 min, augment ~30-60 min (CPU), train ~30-60 min.
+n_samples: 20000            # synthetic "hey July" clips for training (same number of negatives)
+n_samples_val: 2000         # clips held back to measure accuracy
+steps: 50000                # training steps
+max_negative_weight: 1500   # how hard to punish false wakes (higher = fewer false wakes, more misses)
+target_false_positives_per_hour: 0.2
+
+# Smaller numbers for `train.sh --quick`: checks the whole pipeline works end to end in minutes.
+# The quick model is NOT good enough to use.
+quick:
+  n_samples: 500
+  n_samples_val: 100
+  steps: 2000
+
+# GPU/CPU batch sizes. Lower them if you run out of memory.
+tts_batch_size: 50
+augmentation_batch_size: 16

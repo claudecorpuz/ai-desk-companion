@@ -1,0 +1,27 @@
+# Training-only packages (NOT for the Pi). Python 3.11. Installed by setup.sh.
+# torch/torchaudio come separately from the PyTorch CUDA index (see setup.sh).
+# Versions follow openWakeWord's training notebook, which was built against these.
+numpy==1.26.4               # many of the older libraries below break on numpy 2
+scipy==1.11.4
+scikit-learn==1.5.2
+onnx==1.16.2
+onnxruntime==1.20.1
+tqdm==4.67.1
+requests==2.32.3
+pyyaml==6.0.2
+soundfile==0.12.1           # reads flac/mp3/wav (libsndfile is bundled in the wheel)
+mutagen==1.47.0
+torchinfo==1.8.0
+torchmetrics==1.2.0
+speechbrain==0.5.14
+audiomentations==0.33.0
+torch-audiomentations==0.11.0
+acoustics==0.2.6
+pronouncing==0.2.0
+deep-phonemizer==0.0.19
+datasets==2.14.6            # last line of versions that still runs dataset loading scripts (FMA uses one)
+pyarrow==15.0.2
+huggingface_hub==0.20.3
+fsspec==2023.10.0
+piper-phonemize==1.1.0      # turns text into phonemes for the Piper voice; has no wheel for Python 3.13+
+webrtcvad-wheels==2.0.14    # same module as webrtcvad, but prebuilt (no compiler needed)
