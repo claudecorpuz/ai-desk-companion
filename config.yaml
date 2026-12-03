@@ -46,7 +46,7 @@ tts:
   backup: piper           # if the chosen engine fails (no internet, quota), this one speaks
   piper_voice: en_GB-alan-medium   # male offline backup; samples in data/voice-samples/male
   azure_voice: fil-PH-AngeloNeural # Claude picked it by ear from 6 male Azure voices + 5 tunings
-  azure_pitch: -6         # percent, -50 to 50: lower = deeper (Azure only; Piper can't change pitch)
+  azure_pitch: -10        # percent, -50 to 50: lower = deeper (Azure only; Piper can't change pitch)
   voices_dir: data/voices # downloaded voices live here (git-ignored)
   speed: 0.97             # 0.5 (slow) to 2.0 (fast); 0.97 = Angelo a touch more relaxed
 
