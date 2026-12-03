@@ -23,6 +23,11 @@ PIPER_MODEL_URL="https://github.com/rhasspy/piper-sample-generator/releases/down
 OWW_MODELS_URL="https://github.com/dscripka/openWakeWord/releases/download/v0.5.1"
 TORCH_INDEX="https://download.pytorch.org/whl/cu121"
 
+# torch's CUDA libraries are ~3 GB of wheels from pypi.nvidia.com; uv's default 30 s timeout is too
+# short for a slow or busy connection. Override with UV_HTTP_TIMEOUT=... if needed.
+export UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-300}"
+export UV_HTTP_RETRIES="${UV_HTTP_RETRIES:-6}"
+
 step() { echo; echo "=== $* ==="; }
 
 mkdir -p "$SRC" "$DATA"
