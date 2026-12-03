@@ -1,17 +1,25 @@
-"""Try July's display.  python -m companion.face test [--driver window|gc9a01]
+"""Try July's face.
 
-test: colour fills, a test pattern, frame speed, backlight fade. Uses the real
-screen on the Pi and a preview window on the PC (display.driver: auto).
-Steps 3 and 4 add `sheet` (all moods) and `demo` (animation).
+  python -m companion.face test    colour fills, test pattern, frame speed, backlight fade
+  python -m companion.face sheet   all moods side by side -> data/face-sheet.png
+  python -m companion.face moods   show each mood on the display for 2 seconds
+
+Uses the real screen on the Pi and a preview window on the PC (display.driver: auto);
+--driver overrides it.
 """
 import argparse
 import time
+from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from companion.config import load_config
+from companion.config import DisplayConfig, load_config
 from companion.face.display import Display
+from companion.face.expression import MOODS
 from companion.face.factory import make_display, pick_driver
+from companion.face.render import FaceRenderer
+
+SHEET = Path("data/face-sheet.png")
 
 
 def test_pattern(width: int, height: int) -> Image.Image:
@@ -51,19 +59,51 @@ def run_test(display: Display) -> None:
     time.sleep(1)
 
 
+def make_sheet(config: DisplayConfig, columns: int = 3) -> Path:
+    """Every mood in a grid with its name underneath, with the round screen's edge drawn."""
+    renderer = FaceRenderer(config.width, config.height)
+    w, h, label = config.width, config.height, 30
+    rows = -(-len(MOODS) // columns)  # ceiling division
+    sheet = Image.new("RGB", (columns * w, rows * (h + label)), (40, 40, 40))
+    mask = Image.new("L", (w, h), 0)
+    if config.shape == "round":
+        ImageDraw.Draw(mask).ellipse((0, 0, w - 1, h - 1), fill=255)
+    else:
+        mask.paste(255, (0, 0, w, h))
+    d = ImageDraw.Draw(sheet)
+    for i, (name, expression) in enumerate(MOODS.items()):
+        x, y = (i % columns) * w, (i // columns) * (h + label)
+        sheet.paste(renderer.render(expression), (x, y), mask)
+        d.text((x + w // 2, y + h + label // 2), name, fill="white", anchor="mm", font_size=18)
+    SHEET.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(SHEET)
+    return SHEET
+
+
+def show_moods(display: Display) -> None:
+    renderer = FaceRenderer(display.width, display.height)
+    for name, expression in MOODS.items():
+        print(name)
+        display.show(renderer.render(expression))
+        time.sleep(2)
+
+
 def main() -> None:
-    p = argparse.ArgumentParser(description="Try July's display")
-    p.add_argument("command", choices=["test"])
+    p = argparse.ArgumentParser(description="Try July's face")
+    p.add_argument("command", choices=["test", "sheet", "moods"])
     p.add_argument("--driver", choices=["gc9a01", "window"], help="override display.driver")
     a = p.parse_args()
 
     config = load_config().display
+    if a.command == "sheet":
+        print(f"Saved {make_sheet(config)}")
+        return
     if a.driver:
         config = config.model_copy(update={"driver": a.driver})
     print(f"Display: {pick_driver(config)} ({config.width}x{config.height}, {config.shape})")
     display = make_display(config)
     try:
-        run_test(display)
+        run_test(display) if a.command == "test" else show_moods(display)
         print("Done.")
     finally:
         display.close()
