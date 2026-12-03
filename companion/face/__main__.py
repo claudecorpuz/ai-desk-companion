@@ -5,6 +5,7 @@
   python -m companion.face moods   show each mood on the display for 2 seconds
   python -m companion.face demo    the animated face: moods, blinking, glancing, talking
   python -m companion.face touch   print each tap, double tap, long press and swipe (Ctrl+C stops)
+  python -m companion.face pet     the living face reacting to touches, no voice (Ctrl+C stops)
 
 Uses the real screen on the Pi and a preview window on the PC (display.driver: auto);
 --driver overrides it.
@@ -16,12 +17,14 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from companion.config import DisplayConfig, load_config
+from companion.config import AppConfig, DisplayConfig, load_config
+from companion.events import EventBus, State, StateChanged, Touched
 from companion.face.animator import Animator
 from companion.face.display import Display
 from companion.face.expression import MOODS
 from companion.face.factory import make_display, make_touch, pick_driver, pick_touch_driver
 from companion.face.render import FaceRenderer
+from companion.face.runtime import Face
 from companion.face.touch import TouchEvent
 
 SHEET = Path("data/face-sheet.png")
@@ -119,6 +122,26 @@ def try_touch(display: Display, app_config) -> None:
         touch.close()
 
 
+async def pet(config: AppConfig) -> None:
+    """The whole face (animator + controller + touch) on an idle July, without the voice.
+    Tap, double tap, hold, swipe; on the PC, use the mouse on the window."""
+    bus = EventBus()
+    bus.subscribe(Touched, lambda e: print(f"{e.gesture:<12} x={e.x:3d} y={e.y:3d}"))
+    face = Face.start(config, bus)
+    if face is None:
+        print("No face (display.driver resolves to none)")
+        return
+    if face.touch is None:
+        print("No touch: the face will just idle")
+    bus.publish(StateChanged(State.IDLE))  # what the orchestrator does at start
+    print("Touch July. Ctrl+C stops.")
+    try:
+        while getattr(face.display, "open", True):  # the PC window can be closed
+            await asyncio.sleep(0.2)
+    finally:
+        await face.close()
+
+
 async def demo(display: Display, face_config) -> None:
     """Each mood for a few seconds: quiet first (blinks, glances), then talking."""
     animator = Animator(display, face_config)
@@ -145,7 +168,7 @@ async def demo(display: Display, face_config) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Try July's face")
-    p.add_argument("command", choices=["test", "sheet", "moods", "demo", "touch"])
+    p.add_argument("command", choices=["test", "sheet", "moods", "demo", "touch", "pet"])
     p.add_argument("--driver", choices=["gc9a01", "window"], help="override display.driver")
     a = p.parse_args()
 
@@ -156,6 +179,13 @@ def main() -> None:
         return
     if a.driver:
         config = config.model_copy(update={"driver": a.driver})
+    if a.command == "pet":  # Face.start opens the display itself
+        try:
+            asyncio.run(pet(app_config.model_copy(update={"display": config})))
+        except KeyboardInterrupt:
+            pass
+        print("Done.")
+        return
     print(f"Display: {pick_driver(config)} ({config.width}x{config.height}, {config.shape})")
     display = make_display(config)
     try:

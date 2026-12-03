@@ -81,6 +81,10 @@ face:
   glance_max_s: 7
   breathe_px: 1.5         # slow up-down bob in pixels (0 = off)
   sleepy_after_min: 5     # after this many quiet minutes July looks sleepy (0 = never)
+  touch_reactions:        # what a touch does while July is idle (swipes move his eyes instead)
+    tap:        {mood: happy, seconds: 1.5}
+    double_tap: {mood: surprised, seconds: 1.0}
+    long_press: {mood: love, seconds: 2.5}
 
 touch:
   driver: auto            # auto (touch chip on the Pi, mouse clicks in the window on the PC) | cst816s | window | memory | none

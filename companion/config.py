@@ -106,6 +106,17 @@ class DisplayConfig(StrictModel):
     window_scale: int = Field(default=2, ge=1, le=4)  # PC preview: 2 = twice the real size
 
 
+class TouchReaction(StrictModel):
+    mood: str                                       # one of the face's moods
+    seconds: float = Field(default=1.5, gt=0, le=30)  # how long it shows before neutral again
+
+
+def _default_touch_reactions() -> dict[str, TouchReaction]:
+    return {"tap": TouchReaction(mood="happy", seconds=1.5),
+            "double_tap": TouchReaction(mood="surprised", seconds=1.0),
+            "long_press": TouchReaction(mood="love", seconds=2.5)}
+
+
 class FaceConfig(StrictModel):
     fps: int = Field(default=20, ge=1, le=60)            # frames per second (screen max ~34)
     mood_seconds: float = Field(default=0.3, ge=0, le=5)  # how long a change of mood takes
@@ -117,6 +128,9 @@ class FaceConfig(StrictModel):
     glance_max_s: float = Field(default=7.0, gt=0)
     breathe_px: float = Field(default=1.5, ge=0, le=10)   # slow up-down bob, in pixels (0 = off)
     sleepy_after_min: float = Field(default=5, ge=0)      # idle this long -> sleepy face (0 = never)
+    # What a touch does while July is idle. Swipes aren't here: they move his eyes.
+    touch_reactions: dict[Literal["tap", "double_tap", "long_press"], TouchReaction] = Field(
+        default_factory=_default_touch_reactions)
 
     @model_validator(mode="after")
     def ranges_in_order(self) -> "FaceConfig":

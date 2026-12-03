@@ -28,10 +28,11 @@ def make_display(config: DisplayConfig) -> Display:
 
 
 def pick_touch_driver(config: TouchConfig, display_driver: str) -> str:
-    """auto = the touch chip if this machine has the I2C bus, else clicks in the window."""
+    """auto follows the display: the touch chip is part of the round screen module, and
+    on the PC the window takes mouse clicks. Any other display (memory, none) = no touch."""
     if config.driver != "auto":
         return config.driver
-    if Path(f"/dev/i2c-{config.i2c_bus}").exists():
+    if display_driver == "gc9a01" and Path(f"/dev/i2c-{config.i2c_bus}").exists():
         return "cst816s"
     return "window" if display_driver == "window" else "none"
 

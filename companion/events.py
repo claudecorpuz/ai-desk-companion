@@ -46,6 +46,13 @@ class ReplyDone:
 
 
 @dataclass
+class Touched:
+    gesture: str  # "tap", "double_tap", "long_press", "swipe_up/down/left/right"
+    x: int        # where, in screen pixels
+    y: int
+
+
+@dataclass
 class Problem:
     where: str
     message: str

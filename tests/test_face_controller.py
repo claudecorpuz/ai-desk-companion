@@ -1,10 +1,13 @@
 import asyncio
 
-from companion.config import AppConfig, DisplayConfig, FaceConfig, load_config
+import pytest
+
+from companion.config import AppConfig, DisplayConfig, FaceConfig, TouchConfig, load_config
 from companion.events import (EventBus, Problem, ReplyDone, ReplySentence, State,
-                              StateChanged, WakeHeard)
-from companion.face.controller import FLASH_S, HOLD_S, FaceController
+                              StateChanged, Touched, WakeHeard)
+from companion.face.controller import FLASH_S, HOLD_S, SWIPE_LOOK_S, FaceController
 from companion.face.runtime import Face
+from companion.face.touch import Gesture
 
 
 class FakeClock:
@@ -127,3 +130,117 @@ def test_face_starts_draws_and_closes_with_memory_display():
     face = asyncio.run(scenario())
     assert face.display.frames and face.display.closed
     assert face.animator.mood == "thinking"
+
+
+# --- touches ----------------------------------------------------------------------------
+
+def touch(bus, gesture):
+    bus.publish(Touched(gesture, 120, 120))
+
+
+@pytest.mark.parametrize("gesture, mood, seconds", [
+    ("tap", "happy", 1.5), ("double_tap", "surprised", 1.0), ("long_press", "love", 2.5)])
+def test_touch_shows_its_reaction_then_neutral(gesture, mood, seconds):
+    bus, clock, face, controller = make()
+    bus.publish(StateChanged(State.IDLE))
+    touch(bus, gesture)
+    assert face.mood == mood
+    wait(clock, controller, seconds - 0.1)
+    assert face.mood == mood
+    wait(clock, controller, 0.2)
+    assert face.mood == "neutral"
+
+
+def test_touch_reactions_come_from_config():
+    bus, clock, animator = EventBus(), FakeClock(), FakeAnimator()
+    config = FaceConfig(touch_reactions={"tap": {"mood": "excited", "seconds": 3}})
+    FaceController(bus, animator, config, clock=clock)
+    bus.publish(StateChanged(State.IDLE))
+    touch(bus, "tap")
+    assert animator.mood == "excited"
+    touch(bus, "long_press")  # not in this config: nothing happens
+    assert animator.mood == "excited"
+
+
+@pytest.mark.parametrize("state", [State.LISTENING, State.THINKING, State.SPEAKING])
+def test_touch_is_ignored_during_a_conversation(state):
+    bus, clock, face, controller = make()
+    bus.publish(StateChanged(state))
+    before = (face.mood, face.gaze)
+    touch(bus, "tap")
+    touch(bus, "swipe_left")
+    assert (face.mood, face.gaze) == before
+
+
+def test_swipe_moves_the_eyes_for_a_moment():
+    bus, clock, face, controller = make()
+    bus.publish(StateChanged(State.IDLE))
+    touch(bus, "swipe_left")
+    assert face.gaze == (-0.8, 0.0)
+    wait(clock, controller, SWIPE_LOOK_S + 0.1)
+    assert face.gaze is None  # free to glance around again
+
+
+def test_conversation_takes_over_a_swipe_look():
+    bus, clock, face, controller = make()
+    bus.publish(StateChanged(State.IDLE))
+    touch(bus, "swipe_up")
+    bus.publish(StateChanged(State.LISTENING))
+    wait(clock, controller, SWIPE_LOOK_S + 0.1)
+    assert face.gaze == (0.0, 0.0)  # still looking at you, not set free by the old swipe
+
+
+def test_touch_wakes_a_sleepy_july_and_restarts_the_timer():
+    bus, clock, face, controller = make(sleepy_after_min=5)
+    bus.publish(StateChanged(State.IDLE))
+    wait(clock, controller, 5 * 60 + 1)
+    assert face.mood == "sleepy"
+    touch(bus, "swipe_right")
+    assert face.mood == "neutral"
+    wait(clock, controller, 4 * 60)  # less than 5 minutes after the touch
+    assert face.mood == "neutral"
+    wait(clock, controller, 61)
+    assert face.mood == "sleepy"
+
+
+def test_face_start_publishes_touches_from_the_memory_touch():
+    async def scenario():
+        base = load_config()
+        config = base.model_copy(update={
+            "display": DisplayConfig(driver="memory"),
+            "touch": TouchConfig(driver="memory")})
+        bus = EventBus()
+        seen = []
+        bus.subscribe(Touched, seen.append)
+        face = Face.start(config, bus)
+        bus.publish(StateChanged(State.IDLE))
+        face.touch.press(Gesture.LONG_PRESS, 10, 20)
+        await asyncio.sleep(0.05)  # call_on_loop hands it over on the next loop turn
+        mood = face.animator.mood
+        await face.close()
+        return seen, mood, face
+
+    seen, mood, face = asyncio.run(scenario())
+    assert seen == [Touched("long_press", 10, 20)]
+    assert mood == "love"
+    assert face.touch.closed
+
+
+def test_a_broken_touch_chip_keeps_the_face(monkeypatch):
+    import companion.face.runtime as runtime
+
+    def broken(*args):
+        raise RuntimeError("chip doesn't answer")
+
+    monkeypatch.setattr(runtime, "make_touch", broken)
+
+    async def scenario():
+        config = load_config().model_copy(update={"display": DisplayConfig(driver="memory")})
+        messages = []
+        face = Face.start(config, EventBus(), report=messages.append)
+        await face.close()
+        return face, messages
+
+    face, messages = asyncio.run(scenario())
+    assert face is not None and face.touch is None
+    assert "touch didn't start" in messages[0]

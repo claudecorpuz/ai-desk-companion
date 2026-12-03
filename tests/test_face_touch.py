@@ -103,10 +103,12 @@ def test_touch_config_rejects_impossible_values():
         TouchConfig(pins={"int": 4})  # typo: the key is "interrupt"
 
 
-def test_auto_picks_window_on_a_pc_without_i2c(tmp_path, monkeypatch):
+def test_auto_follows_the_display():
     config = TouchConfig(i2c_bus=99)  # /dev/i2c-99 exists nowhere
     assert pick_touch_driver(config, "window") == "window"
-    assert pick_touch_driver(config, "none") == "none"
+    assert pick_touch_driver(config, "gc9a01") == "none"   # screen but no I2C bus
+    assert pick_touch_driver(TouchConfig(), "memory") == "none"  # tests on the Pi stay off the chip
+    assert pick_touch_driver(TouchConfig(), "none") == "none"
     assert pick_touch_driver(TouchConfig(driver="memory"), "gc9a01") == "memory"
 
 
