@@ -32,6 +32,17 @@ class OpenWakeWord:
         self.model = Model(wakeword_models=[config.model], inference_framework="onnx")
         self.threshold = config.threshold
 
+    def frame_scores(self, samples: np.ndarray, frame_size: int) -> list[float]:
+        """Score saved audio frame by frame, like wait() does live (for testing).
+
+        Starts fresh, so one clip can't leak into the next.
+        """
+        self.model.reset()
+        return [
+            float(max(self.model.predict(samples[start:start + frame_size]).values()))
+            for start in range(0, len(samples) - frame_size + 1, frame_size)
+        ]
+
     async def wait(self, frames: AsyncIterator[np.ndarray]) -> float:
         self.model.reset()  # forget audio from before, so an old "hey" can't trigger it
         async for frame in frames:
