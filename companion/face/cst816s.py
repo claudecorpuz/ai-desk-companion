@@ -14,7 +14,7 @@ from collections.abc import Callable
 
 from companion.config import TouchConfig
 from companion.face.gc9a01 import find_gpio_chip
-from companion.face.touch import Gesture, OnTouch, TouchEvent, unrotate
+from companion.face.touch import Gesture, OnTouch, RepeatFilter, TouchEvent, unrotate
 
 # Registers (addresses inside the chip), from the CST816S register sheet
 GESTURE = 0x01      # 6 bytes from here: gesture, finger count, X high, X low, Y high, Y low
@@ -27,6 +27,8 @@ IRQ_CTL = 0xFA      # what rings the TP_INT doorbell
 IRQ_ON_GESTURE = 0x11
 DOUBLE_TAP_ON = 0x01
 
+# Tested 4 Dec 2026: ours is a CST816T. It ignores OnceWLP and keeps reporting a long
+# press or swipe every ~12 ms while the finger is down, so RepeatFilter keeps the first.
 KNOWN_CHIPS = {0xB4: "CST816S", 0xB5: "CST816T", 0xB6: "CST816D"}
 
 # The chip's gesture codes -> our names. Direction names are the chip's; whether its
@@ -70,6 +72,7 @@ class CST816STouch:
         self.report = report
         self._on_touch: OnTouch | None = None
         self._callback = None
+        self._repeats = RepeatFilter()
 
         self._bus = None
         self._gpio = lgpio.gpiochip_open(find_gpio_chip(lgpio))
@@ -124,6 +127,8 @@ class CST816STouch:
             return
         event = decode(data)
         if event is None or self._on_touch is None:
+            return
+        if not self._repeats.fresh(event.gesture, time.monotonic()):
             return
         self._on_touch(unrotate(event, self.rotation, self.width, self.height))
 

@@ -60,6 +60,26 @@ class MemoryTouch:
         self.closed = True
 
 
+class RepeatFilter:
+    """Lets one report through per gesture, however often the chip repeats it.
+
+    The CST816T rings the doorbell every ~12 ms while a finger keeps swiping or
+    holding. A report counts as a repeat when it's the same gesture as the last one
+    and arrives within gap_s of it. The window slides, so a 3-second hold stays one
+    long press, while two separate swipes ~0.3 s apart still count as two.
+    """
+
+    def __init__(self, gap_s: float = 0.15):
+        self.gap_s = gap_s
+        self._last: Gesture | None = None
+        self._last_at = float("-inf")
+
+    def fresh(self, gesture: Gesture, now: float) -> bool:
+        repeat = gesture is self._last and now - self._last_at < self.gap_s
+        self._last, self._last_at = gesture, now
+        return not repeat
+
+
 def call_on_loop(loop: asyncio.AbstractEventLoop, on_touch: OnTouch) -> OnTouch:
     """Wrap on_touch so it runs on the asyncio loop instead of the driver's thread.
 

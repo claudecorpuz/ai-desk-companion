@@ -81,6 +81,7 @@ face:
   glance_max_s: 7
   breathe_px: 1.5         # slow up-down bob in pixels (0 = off)
   sleepy_after_min: 5     # after this many quiet minutes July looks sleepy (0 = never)
+
 touch:
   driver: auto            # auto (touch chip on the Pi, mouse clicks in the window on the PC) | cst816s | window | memory | none
   i2c_bus: 1              # /dev/i2c-1 = pins 3 (SDA) and 5 (SCL)

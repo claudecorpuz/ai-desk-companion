@@ -5,7 +5,7 @@ from companion.config import DisplayConfig, TouchConfig
 from companion.face.cst816s import decode
 from companion.face.display import MemoryDisplay
 from companion.face.factory import make_touch, pick_touch_driver
-from companion.face.touch import Gesture, MemoryTouch, TouchEvent, unrotate
+from companion.face.touch import Gesture, MemoryTouch, RepeatFilter, TouchEvent, unrotate
 from companion.face.window import classify
 
 
@@ -116,3 +116,26 @@ def test_make_touch():
     assert make_touch(TouchConfig(driver="none"), DisplayConfig(), display) is None
     with pytest.raises(ValueError):  # the window touch needs the window display
         make_touch(TouchConfig(driver="window"), DisplayConfig(), display)
+
+
+# --- repeats: the CST816T reports a held press or a swipe every ~12 ms ---
+
+def passed(gestures_and_times, gap_s=0.15):
+    f = RepeatFilter(gap_s)
+    return [(g, t) for g, t in gestures_and_times if f.fresh(g, t)]
+
+
+def test_a_long_hold_is_one_long_press():
+    reports = [(Gesture.LONG_PRESS, i * 0.012) for i in range(200)]  # 2.4 s of repeats
+    assert passed(reports) == [(Gesture.LONG_PRESS, 0.0)]
+
+
+def test_two_separate_swipes_both_count():
+    reports = [(Gesture.SWIPE_LEFT, 0.0), (Gesture.SWIPE_LEFT, 0.012),
+               (Gesture.SWIPE_LEFT, 0.29), (Gesture.SWIPE_LEFT, 0.30)]  # from the Pi log
+    assert [t for _, t in passed(reports)] == [0.0, 0.29]
+
+
+def test_a_different_gesture_always_counts():
+    reports = [(Gesture.SWIPE_UP, 0.0), (Gesture.SWIPE_RIGHT, 0.01), (Gesture.TAP, 0.02)]
+    assert len(passed(reports)) == 3
