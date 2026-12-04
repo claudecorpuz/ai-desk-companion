@@ -24,7 +24,9 @@ RATE = 16000
 FRAME = 480            # 30 ms
 MIN_SPEECH_FRAMES = 3  # a louder run shorter than 90 ms (a key click) isn't speech
 MARGIN_S = 0.15        # silence kept before and after the phrase
-LONG_S = 2.0           # longer than this after trimming: probably more than just the wake word
+SHORT_S = 0.6          # shorter than this after trimming: probably only part of the phrase ("hey")
+LONG_S = 1.9           # longer: openWakeWord fits clips into a ~2 s window and cuts the rest, which
+                       # can cut off "July" itself. Both kinds are skipped, not trained on.
 
 
 def read_wav(path: Path) -> np.ndarray:
@@ -80,19 +82,24 @@ def main() -> None:
         print(f"No real clips in {folder}: training on synthetic clips only.")
         return
     dest.mkdir(parents=True, exist_ok=True)
-    lengths, long = [], []
+    lengths, skipped = [], []
     for clip in clips:
         speech = trim(read_wav(clip))
-        lengths.append(len(speech) / RATE)
-        if len(speech) / RATE > LONG_S:
-            long.append(clip.name)
+        seconds = len(speech) / RATE
+        if not SHORT_S <= seconds <= LONG_S:
+            skipped.append(f"{clip.name} ({seconds:.1f} s)")
+            continue
+        lengths.append(seconds)
         for k in range(copies):
             write_wav(dest / f"real_{clip.stem}_{k:02d}.wav", speech)
-    print(f"Added {len(clips)} real clips x {copies} copies = {len(clips) * copies} to {dest} "
+    if skipped:
+        print(f"Skipped {len(skipped)} clips outside {SHORT_S}-{LONG_S} s after trimming "
+              f"(part of the phrase, or extra words/noise): {', '.join(skipped)}")
+    if not lengths:
+        print("No usable real clips: training on synthetic clips only.")
+        return
+    print(f"Added {len(lengths)} real clips x {copies} copies = {len(lengths) * copies} to {dest} "
           f"(trimmed lengths {min(lengths):.2f}-{max(lengths):.2f} s)")
-    if long:
-        print(f"Check these: over {LONG_S} s after trimming, so maybe more than the wake word "
-              f"(extra words, noise). Delete any that aren't just 'hey July': {', '.join(long)}")
 
 
 if __name__ == "__main__":
