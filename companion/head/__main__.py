@@ -160,7 +160,7 @@ def find(config: HeadConfig) -> None:
                 if answer.startswith("y"):
                     found[output] = input("    which one, pan or tilt? ").strip().lower()
             print("\nMoved:", ", ".join(f"output {o} = {n}" for o, n in found.items()) or "nothing")
-            print("Paste this to Claude Code. (Board channels 1..4 are assumed to be outputs 0..3.)")
+            print("Paste this to Claude Code. (Board channels 1..4 should be outputs 3..0, in reverse.)")
     finally:
         servos.close()
 
