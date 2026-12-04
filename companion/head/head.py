@@ -29,6 +29,7 @@ class Head:
         self._sent: dict[int, float] = {}  # channel -> last pulse sent (missing = relaxed)
         self._still_since: float | None = None
         self._dirty = True                 # send the starting position on the first update
+        self._was_moving = False           # so the exact end of a move is sent once it finishes
         self._running = False
 
     # --- what the rest of July can ask for (all return at once) -------------------
@@ -55,7 +56,10 @@ class Head:
     def update(self, now: float | None = None) -> None:
         now = self.clock() if now is None else now
         moving = self.pan.moving(now) or self.tilt.moving(now)
-        if moving or self._dirty:
+        # A tick rarely lands exactly on a move's last moment, so the tick right after a move
+        # ends sends the final position too; otherwise the servo can stop a pulse short.
+        just_stopped, self._was_moving = self._was_moving and not moving, moving
+        if moving or self._dirty or just_stopped:
             self._dirty = False
             self._still_since = None
             for axis in (self.pan, self.tilt):

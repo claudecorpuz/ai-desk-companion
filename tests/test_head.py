@@ -228,3 +228,18 @@ def test_head_reports_and_stops_when_the_board_fails():
     head = Head(Broken(), HeadConfig(driver="memory"), report=said.append)
     asyncio.run(head.run())  # returns instead of crashing
     assert said and "head stopped" in said[0]
+
+
+def test_the_exact_end_of_a_move_is_sent_even_if_no_tick_lands_on_it():
+    from companion.head.head import Head
+    from companion.head.servos import MemoryServos
+    servos = MemoryServos()
+    config = HeadConfig()
+    head = Head(servos, config, clock=lambda: 0.0)
+    head.update(0.0)
+    head.look(20, 0, speed_dps=90)            # a move of ~0.33 s
+    head.update(0.1)
+    head.update(0.3)                          # last tick while moving, just short of the end
+    head.update(1.0)                          # first tick after the end
+    pan = config.pan.channel
+    assert servos.pulses[pan] == round(1500 + 20 / 180 * 2000 * (-1 if config.pan.invert else 1))
