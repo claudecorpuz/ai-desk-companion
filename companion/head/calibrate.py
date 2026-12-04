@@ -27,6 +27,8 @@ NUDGES = {"a": -1.0, "d": 1.0, "A": -5.0, "D": 5.0}
 ENTER = {"\r", "\n"}
 QUIT = {"q", "Q", "\x03", "\x1b"}  # q, Ctrl+C, Esc
 DIRECTION_TEST_DEG = 10.0
+FAR_FROM_MIDDLE_DEG = 25.0  # the arms are fitted at 90 degrees, so a centre this far off is suspicious
+MIN_ROOM_DEG = 10.0         # a centre closer than this to a limit can barely move that way
 
 
 class Cancelled(Exception):
@@ -97,7 +99,8 @@ class Calibrator:
         top = axis.range_deg
         ahead = "faces straight ahead" if name == "pan" else "is level"
         self.say(f"\n== {name} (channel {axis.channel}) ==\n")
-        self.say(f"1. Nudge until July {ahead}, then Enter.\n")
+        self.say(f"1. Centre. If July already {ahead}, just press Enter. Otherwise nudge a few "
+                 f"degrees until he does. (Don't look for the ends yet: that's steps 2 and 3.)\n")
         center = self._nudge_to(axis, axis.center_deg, 0, top)
 
         self.say("2. Nudge DOWN (a / A) to the lowest safe angle: stop just before anything "
@@ -157,6 +160,19 @@ def update_head_yaml(text: str, results: dict[str, Result]) -> str:
     return "".join(lines)
 
 
+def warnings(results: dict[str, Result], middle: float = 90.0) -> list[str]:
+    """Signs that a step was answered by mistake, e.g. the centre moved to a limit."""
+    found = []
+    for name, r in results.items():
+        if abs(r.center_deg - middle) > FAR_FROM_MIDDLE_DEG:
+            found.append(f"{name}: centre {r.center_deg:g} is far from {middle:g}, where the arm was "
+                         f"fitted. Step 1 only straightens the head; it doesn't look for the ends.")
+        if r.center_deg - r.min_deg < MIN_ROOM_DEG or r.max_deg - r.center_deg < MIN_ROOM_DEG:
+            found.append(f"{name}: centre {r.center_deg:g} is (almost) at a limit "
+                         f"({r.min_deg:g}..{r.max_deg:g}), so July could barely move one way.")
+    return found
+
+
 def summary(config: HeadConfig, results: dict[str, Result]) -> str:
     rows = []
     for name, result in results.items():
@@ -179,6 +195,11 @@ def calibrate(servos: Servos, config: HeadConfig, config_path: Path) -> None:
         print("\nStopped. Nothing saved.")
         return
     print("\nNew settings:\n" + summary(config, results))
+    problems = warnings(results)
+    if problems:
+        print("\nThese look like a mistake (answer n and run calibrate again):")
+        for problem in problems:
+            print("  - " + problem)
     if not ask(f"Save these to {config_path}?"):
         print("Not saved.")
         return
