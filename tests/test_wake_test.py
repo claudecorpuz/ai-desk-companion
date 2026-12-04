@@ -42,3 +42,10 @@ def test_suggest_picks_lowest_passing_threshold():
 
 def test_suggest_none_when_nothing_passes():
     assert suggest([Row(0.3, 0.0, 5.0), Row(0.7, 0.2, 0.0)]) is None
+
+
+def test_training_clips_never_go_in_the_test_folder():
+    from companion.ears.wake_test import FOLDER, yes_folder
+    assert yes_folder(train=False) == FOLDER / "yes"
+    assert yes_folder(train=True) != FOLDER / "yes"
+    assert FOLDER not in yes_folder(train=True).parents

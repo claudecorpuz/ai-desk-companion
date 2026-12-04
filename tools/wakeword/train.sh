@@ -4,6 +4,8 @@
 #   tools/wakeword/train.sh                 full run (hours)
 #   tools/wakeword/train.sh --quick         tiny run to check everything works (minutes; model not usable)
 #   tools/wakeword/train.sh --from augment  restart at a later step: generate | augment | train
+#   tools/wakeword/train.sh --fresh         move the old run aside first (needed after changing the
+#                                           phrase, voices or speeds: old clips would be reused)
 #
 # The three steps are openWakeWord's own: generate synthetic clips -> augment (add noise and room
 # echo, turn into features) -> train the small model. Each step's output is kept, so a crash in
@@ -18,10 +20,12 @@ TRAIN_PY="$WAKEWORD_HOME/src/openwakeword/openwakeword/train.py"
 
 QUICK=""
 FROM="generate"
+FRESH=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --quick) QUICK="--quick" ;;
     --from) FROM="$2"; shift ;;
+    --fresh) FRESH=1 ;;
     *) echo "unknown option: $1"; exit 1 ;;
   esac
   shift
@@ -32,9 +36,17 @@ done
 CONFIG="$WAKEWORD_HOME/runs/config${QUICK:+-quick}.yaml"
 RUN_DIR="$("$PY" "$HERE/make_config.py" "$HERE/wakeword.yaml" "$WAKEWORD_HOME" "$CONFIG" $QUICK)"
 NAME="$(basename "$RUN_DIR")"
+if [ -n "$FRESH" ] && [ -d "$RUN_DIR" ]; then
+  OLD="$RUN_DIR-$(date +%Y%m%d-%H%M)"
+  mv "$RUN_DIR" "$OLD"
+  echo "Old run moved to $OLD (delete it when the new model is better)"
+fi
 mkdir -p "$RUN_DIR"
 LOG="$RUN_DIR/train.log"
 echo "Model: $NAME   config: $CONFIG   log: $LOG"
+
+# Speaking speeds and voice variation from wakeword.yaml (openWakeWord hard-codes them)
+"$PY" "$HERE/patch_train.py" "$HERE/wakeword.yaml" "$WAKEWORD_HOME/src/openwakeword"
 
 run() {  # run <flag> <title>
   echo; echo "=== $2 ($(date +%H:%M)) ==="
@@ -51,6 +63,9 @@ for s in generate augment train; do
       # openWakeWord skips this step if a feature file exists, even a half-written one from a
       # crash. We only get here when augmenting is wanted, so start clean.
       rm -f "$RUN_DIR/$NAME"/*_features_*.npy
+      # Real recordings join the synthetic ones here, after generating (so they don't count
+      # towards n_samples) and before augmenting (so they get noise and echo too).
+      [ -n "$QUICK" ] || "$PY" "$HERE/add_real_clips.py" "$HERE/wakeword.yaml" "$REPO" "$RUN_DIR/$NAME/positive_train"
       run --augment_clips  "2/3 Augment clips and compute features" ;;
     train)
       # train.py saves the .onnx and then tries to convert it to .tflite, which needs TensorFlow.

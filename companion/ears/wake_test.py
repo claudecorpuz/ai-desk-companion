@@ -3,10 +3,13 @@
 Record once, score as often as you like:
     python -m companion.ears.wake_test record yes 20     say the wake word 20 times
     python -m companion.ears.wake_test record no 10      10 minutes of talk/TV/room that must NOT wake it
+    python -m companion.ears.wake_test record yes 50 --train   clips for TRAINING (tools/wakeword),
+                                                         kept apart from the test clips
     python -m companion.ears.wake_test score             score with wake.model from config.yaml
     python -m companion.ears.wake_test score hey_jarvis  ...or with another model, to compare
 
-Clips go to data/wake-test/ (git-ignored: they're recordings of your voice).
+Clips go to data/wake-test/ (training clips: data/wake-train/). Both are git-ignored: they're
+recordings of your voice. Never train on the test clips, or the test can't tell you anything.
 """
 import asyncio
 import sys
@@ -22,6 +25,7 @@ from companion.audio.wavfile import read_wav, write_wav
 from companion.config import WakeConfig, load_config
 
 FOLDER = Path("data/wake-test")
+TRAIN_FOLDER = Path("data/wake-train")
 YES_CLIP_SECONDS = 3     # long enough to press Enter, take a breath and say it
 NO_CHUNK_SECONDS = 60    # "no" audio is saved a minute per file, so Ctrl+C loses little
 COOLDOWN_MS = 2000       # after a wake, ignore 2 s: one long "heyyy July" counts once
@@ -101,12 +105,17 @@ def next_number(folder: Path) -> int:
     return max(numbers, default=0) + 1
 
 
-async def record_yes(count: int) -> None:
+def yes_folder(train: bool) -> Path:
+    return TRAIN_FOLDER if train else FOLDER / "yes"
+
+
+async def record_yes(count: int, train: bool = False) -> None:
     audio = load_config().audio
     mic = SoundDeviceAudioIn(audio)
-    folder = FOLDER / "yes"
+    folder = yes_folder(train)
     first = next_number(folder)
-    print("Mix it up: near and far, quiet and normal, facing it and turned away.")
+    print(f"Saving to {folder}. Say only the wake word in each clip.")
+    print("Mix it up: near and far, quiet and normal, quick and slow, facing it and turned away.")
     for n in range(first, first + count):
         if input(f"\n[{n - first + 1}/{count}] Press Enter, then say the wake word "
                  f"(q to stop): ").strip().lower() == "q":
@@ -189,8 +198,10 @@ def score(model: str | None) -> None:
 
 def main() -> None:
     args = sys.argv[1:]
+    train = "--train" in args
+    args = [a for a in args if a != "--train"]
     if len(args) == 3 and args[0] == "record" and args[1] == "yes":
-        asyncio.run(record_yes(int(args[2])))
+        asyncio.run(record_yes(int(args[2]), train))
     elif len(args) == 3 and args[0] == "record" and args[1] == "no":
         asyncio.run(record_no(float(args[2])))
     elif args and args[0] == "score":

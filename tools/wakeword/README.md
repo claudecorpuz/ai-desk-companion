@@ -32,6 +32,23 @@ bash tools/wakeword/train.sh --from train # restart at a step (generate | augmen
 The result is copied to `data/wakeword/<model_name>.onnx`. Then test it with
 `python -m companion.ears.wake_test score data/wakeword/<model_name>.onnx` and set `wake.model` in `config.yaml`.
 
+## If it misses a real voice
+Our first `hey_july` (Dec 2026) scored 0.9 on its synthetic voices but missed 16 of 20 real "hey July"s:
+the synthetic voices only said it quickly (~0.7-1.1 s), and sped-up recordings of the real voice were
+recognised. Two fixes, both in `wakeword.yaml`:
+- **Slower and more varied voices:** `length_scales` and `noise_scales` (applied to openWakeWord's
+  `train.py` by `patch_train.py` on every run; the clone itself stays pinned).
+- **Real recordings:** record ~50 clips of the owner on the robot itself, kept apart from the test clips:
+  ```bash
+  python -m companion.ears.wake_test record yes 50 --train    # on the Pi -> data/wake-train/
+  ```
+  Copy `data/wake-train/` into this repo's `data/` in WSL. `add_real_clips.py` trims each clip and adds
+  `real_clips.copies` copies to the training clips before augmenting. This tunes the model to that
+  voice: a friend's copy records its own.
+
+After changing the phrase, voices or speeds, start clean so old clips aren't reused:
+`bash tools/wakeword/train.sh --fresh`. Then score the **same** test clips again to compare.
+
 ## Why these versions
 - **Python 3.11:** piper-phonemize has no wheels for 3.13+ (this is what broke Colab).
 - **torch 2.5.1:** piper-sample-generator loads its voice with `torch.load`; torch 2.6+ refuses that by default.
