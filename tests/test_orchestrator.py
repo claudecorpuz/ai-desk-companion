@@ -144,3 +144,26 @@ def test_brain_failure_apologises_and_does_not_crash():
     assert mouth.said and "Sorry" in mouth.said[0]
     assert any(isinstance(e, Problem) and e.where == "brain" for e in events)
     assert orch.history == []  # the unanswered question isn't kept
+
+
+def test_a_repeating_problem_is_reported_once_and_retries_slow_down(monkeypatch):
+    import companion.orchestrator as orch
+    waits = []
+
+    async def fake_sleep(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(orch.asyncio, "sleep", fake_sleep)
+
+    class NoMic(orch.Orchestrator):
+        async def _one_turn(self, via):
+            raise RuntimeError("No input device matching 'Lite'")
+
+    bus = EventBus()
+    problems = []
+    bus.subscribe(Problem, problems.append)
+    o = NoMic.__new__(NoMic)
+    o.bus = bus
+    asyncio.run(o.run(turns=6))
+    assert len(problems) == 1
+    assert waits == [1.0, 2.0, 4.0, 8.0, 10.0, 10.0]

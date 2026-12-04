@@ -14,6 +14,8 @@ from companion.events import (EventBus, Problem, ReplyDone, ReplySentence, State
 from companion.mouth.base import Speech, TextToSpeech
 
 BEEP_MS = 120
+RETRY_FIRST_S = 1.0   # after a problem, wait this long before listening again
+RETRY_MAX_S = 10.0    # ...doubling each time the same problem repeats, up to this
 SORRY = "Sorry, I couldn't come up with an answer just then. Try me again in a moment."
 
 # How each message was heard, told to the brain so it can apply its [ignore] rule
@@ -47,15 +49,22 @@ class Orchestrator:
         """Talk forever (or for a number of turns, for tests)."""
         via = "wake"
         done = 0
+        last_error, wait = None, RETRY_FIRST_S
         while turns is None or done < turns:
             done += 1
             try:
                 via = await self._one_turn(via)
+                last_error, wait = None, RETRY_FIRST_S
             except Exception as error:
-                # Never crash July: report it, and go back to waiting for the wake word
-                self.bus.publish(Problem("conversation", str(error)))
+                # Never crash July: report it, and go back to waiting for the wake word.
+                # The same problem again (e.g. the mic is unplugged) is reported once, and
+                # each retry waits twice as long, up to RETRY_MAX_S.
+                if str(error) != last_error:
+                    self.bus.publish(Problem("conversation", str(error)))
+                    last_error, wait = str(error), RETRY_FIRST_S
                 via = "wake"
-                await asyncio.sleep(1)
+                await asyncio.sleep(wait)
+                wait = min(wait * 2, RETRY_MAX_S)
 
     async def _one_turn(self, via: str) -> str:
         """Listen once and reply. Returns how the next turn starts: "wake" or "follow_up"."""

@@ -20,6 +20,9 @@ from companion.face.touch import (Gesture, LongPressTimer, OnTouch, RepeatFilter
 # Registers (addresses inside the chip), from the CST816S register sheet
 GESTURE = 0x01      # 6 bytes from here: gesture, finger count, X high, X low, Y high, Y low
 CHIP_ID = 0xA7
+READ_TRIES = 3          # the chip sometimes doesn't answer the first read (Errno 121)
+RETRY_DELAY_S = 0.003
+REPORT_EVERY_S = 10.0   # say so at most this often
 MOTION_MASK = 0xEC  # bit 0 = report double taps (off after every reset)
 IRQ_CTL = 0xFA      # what rings the TP_INT doorbell
 
@@ -119,6 +122,8 @@ class CST816STouch:
         self._reader = ReportReader(config.long_press_s)
         self._irq_mode = IRQ_ON_TOUCH_AND_GESTURE if config.long_press_s > 0 else IRQ_ON_GESTURE
         self.on_raw: Callable[[list[int]], None] | None = None  # see every report (touch --raw)
+        self._failed_reads = 0
+        self._last_failure_report = float("-inf")
 
         self._bus = None
         self._gpio = lgpio.gpiochip_open(find_gpio_chip(lgpio))
@@ -166,10 +171,8 @@ class CST816STouch:
                                         self._doorbell)
 
     def _doorbell(self, chip: int, gpio: int, level: int, tick: int) -> None:
-        try:
-            data = self._bus.read_i2c_block_data(self.address, GESTURE, 6)
-        except OSError as error:  # a missed read shouldn't kill the whole app
-            self.report(f"[touch] couldn't read the chip: {error}")
+        data = self._read_report()
+        if data is None:
             return
         if self.on_raw:
             self.on_raw(data)
@@ -177,6 +180,24 @@ class CST816STouch:
             if self._on_touch is None:
                 return
             self._on_touch(unrotate(event, self.rotation, self.width, self.height))
+
+    def _read_report(self) -> list[int] | None:
+        """Read the 6 report bytes. The CST816T sometimes doesn't answer (Errno 121) right after
+        it rings the doorbell, while it's still busy, so try again a few ms later. Only report
+        when every try fails, and at most once per REPORT_EVERY_S, so the screen isn't flooded."""
+        for attempt in range(READ_TRIES):
+            try:
+                return self._bus.read_i2c_block_data(self.address, GESTURE, 6)
+            except OSError as error:  # a missed read shouldn't kill the whole app
+                last = error
+                time.sleep(RETRY_DELAY_S)
+        self._failed_reads += 1
+        now = time.monotonic()
+        if now - self._last_failure_report >= REPORT_EVERY_S:
+            self.report(f"[touch] couldn't read the chip after {READ_TRIES} tries "
+                        f"({self._failed_reads} missed so far): {last}")
+            self._last_failure_report = now
+        return None
 
     def close(self) -> None:
         self._on_touch = None

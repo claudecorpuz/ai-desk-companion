@@ -7,6 +7,8 @@ import sounddevice as sd
 from companion.audio.samples import apply_volume, frame_samples, pick_channel, resample, to_channels
 from companion.config import AudioConfig
 
+PLAY_MARGIN_S = 2.0  # how much longer than the sound itself playing may take
+
 
 class SoundDeviceAudioIn:
     def __init__(self, config: AudioConfig):
@@ -46,8 +48,17 @@ class SoundDeviceAudioOut:
 
     async def play(self, samples: np.ndarray, sample_rate: int) -> None:
         samples = apply_volume(samples, self.config.volume)
-        # sd.play blocks until done, so run it on a worker thread
-        await asyncio.to_thread(self._play_blocking, samples, sample_rate)
+        # sd.play blocks until done, so run it on a worker thread. If the speaker gets stuck
+        # (seen 4 Dec 2026 after replugging the ReSpeaker), give up after the sound's own
+        # length plus a margin, so July carries on instead of freezing.
+        limit = len(samples) / sample_rate + PLAY_MARGIN_S
+        try:
+            await asyncio.wait_for(asyncio.to_thread(self._play_blocking, samples, sample_rate),
+                                   timeout=limit)
+        except TimeoutError:
+            sd.stop()  # ask PortAudio to let go; the stuck worker thread ends if it can
+            raise RuntimeError(f"the speaker didn't finish a {limit - PLAY_MARGIN_S:.1f} s sound "
+                               f"in {limit:.1f} s; unplug/replug the ReSpeaker or reboot") from None
 
     def _play_blocking(self, samples: np.ndarray, sample_rate: int) -> None:
         device = sd.query_devices(self.config.output_device, "output")
