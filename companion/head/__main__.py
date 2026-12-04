@@ -7,6 +7,7 @@
   python -m companion.head demo               smooth looks around, nods and a shake, using Head
   python -m companion.head conversation       the head reacting to a pretend conversation and touches
   python -m companion.head calibrate          find each servo's centre, safe limits and direction
+  python -m companion.head find               servos don't move? wiggle each chip output to find them
 
 Uses the servo board on the Pi and a preview window on the PC (head.driver: auto);
 --driver overrides it. Servos hold until you press Enter, then relax.
@@ -125,10 +126,49 @@ async def conversation(servos: Servos, config: HeadConfig) -> None:
     await asyncio.gather(*tasks)
 
 
+def find(config: HeadConfig) -> None:
+    """Wiggle each of the PCA9685's 16 outputs in turn and ask which one moved a servo.
+    Checks the channel mapping (CHIP_OUTPUT) and that the chip took our settings."""
+    from smbus2 import SMBus
+
+    from companion.head.pca9685 import (FULL_OFF, LED0_ON_L, MODE1, PRESCALE, PCA9685Servos,
+                                        prescale_for)
+    from companion.head.servo_math import pulse_us_to_counts
+
+    servos = PCA9685Servos(config)  # sets the chip up exactly as July does
+    try:
+        with SMBus(config.i2c_bus) as bus:
+            mode1 = bus.read_byte_data(config.address, MODE1)
+            prescale = bus.read_byte_data(config.address, PRESCALE)
+            print(f"MODE1 = 0x{mode1:02X} (want 0x20 or 0x21: awake, auto-increment)")
+            print(f"PRESCALE = {prescale} (want {prescale_for(config.pwm_hz)} for {config.pwm_hz:g} Hz)")
+            print("Each chip output now swings 70 -> 110 degrees and back, one at a time.")
+            print("Watch the servos; answer y if one moved, Enter if not, q to stop.")
+            found = {}
+            for output in range(16):
+                register = LED0_ON_L + 4 * output
+                for _ in range(2):
+                    for angle in (70, 110, 90):
+                        counts = pulse_us_to_counts(500 + angle / 180 * 2000, config.pwm_hz)
+                        bus.write_i2c_block_data(config.address, register,
+                                                 [0, 0, counts & 0xFF, counts >> 8])
+                        time.sleep(0.35)
+                bus.write_i2c_block_data(config.address, register, [0, 0, 0, FULL_OFF])
+                answer = input(f"  chip output {output:2d}: moved? ").strip().lower()
+                if answer == "q":
+                    break
+                if answer.startswith("y"):
+                    found[output] = input("    which one, pan or tilt? ").strip().lower()
+            print("\nMoved:", ", ".join(f"output {o} = {n}" for o, n in found.items()) or "nothing")
+            print("Paste this to Claude Code. (Board channels 1..4 are assumed to be outputs 0..3.)")
+    finally:
+        servos.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Try July's head servos")
     parser.add_argument("command", choices=["info", "center", "move", "sweep", "demo", "conversation",
-                                            "calibrate"])
+                                            "calibrate", "find"])
     parser.add_argument("axis", nargs="?", choices=["pan", "tilt"])
     parser.add_argument("angle", nargs="?", type=float)
     parser.add_argument("--driver", choices=["pca9685", "window", "memory"])
@@ -142,6 +182,11 @@ def main() -> None:
 
     if args.command == "info":
         info(config, driver)
+        return
+    if args.command == "find":
+        if driver != "pca9685":
+            parser.error("find needs the real servo board (on the Pi)")
+        find(config)
         return
     if args.command == "move" and (args.axis is None or args.angle is None):
         parser.error("move needs an axis and an angle, e.g. `move pan 120`")
