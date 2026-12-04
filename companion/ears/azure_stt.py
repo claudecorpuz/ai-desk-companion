@@ -131,4 +131,10 @@ class AzureSpeechToText:
         stream.close()  # no more audio: Azure finishes up
 
         result = await asyncio.to_thread(future.get)
-        return self._to_transcript(result, time.perf_counter() - stopped_at, pushed / sample_rate)
+        transcript = self._to_transcript(result, time.perf_counter() - stopped_at, pushed / sample_rate)
+        if not transcript.text:
+            loud = "something loud" if detector.heard_speech else "nothing loud enough"
+            transcript.note = f"mic heard {loud}; Azure said {result.reason.name}"
+            if result.reason == speechsdk.ResultReason.NoMatch:
+                transcript.note += f" ({result.no_match_details.reason.name})"
+        return transcript

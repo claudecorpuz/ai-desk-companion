@@ -11,6 +11,7 @@ class Transcript:
     language: str    # detected language code, e.g. "en" or "tl"
     seconds: float   # transcribe(): time taken; listen(): delay after you stopped talking
     audio_seconds: float = 0.0  # how much audio was used, for the monthly quota count
+    note: str = ""   # when text is empty: why (e.g. nothing loud enough, or what Azure said)
 
 
 class SpeechToText(Protocol):

@@ -9,7 +9,7 @@ from companion.brain.sentences import SentenceSplitter
 from companion.config import AppConfig
 from companion.ears.base import SpeechToText
 from companion.ears.wake import WakeWord
-from companion.events import (EventBus, Problem, ReplyDone, ReplySentence, State,
+from companion.events import (EventBus, HeardNothing, Problem, ReplyDone, ReplySentence, State,
                               StateChanged, UserSaid, WakeHeard)
 from companion.mouth.base import Speech, TextToSpeech
 
@@ -85,6 +85,8 @@ class Orchestrator:
             heard = await self.stt.listen(frames, self.rate, start_timeout_s=timeout)
 
         if not heard.text.strip():
+            if via == "wake":  # after a follow-up window, silence is normal: say nothing
+                self.bus.publish(HeardNothing(heard.audio_seconds, heard.note))
             return "wake"  # nothing said: back to waiting for the wake word
         self.bus.publish(UserSaid(heard.text, heard.language, via))
         replied = await self._reply(heard.text, via)

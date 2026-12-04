@@ -9,7 +9,7 @@ from companion.ears.factory import make_stt
 from companion.ears.openwakeword_wake import OpenWakeWord
 from companion.face.runtime import Face
 from companion.head.runtime import HeadRuntime
-from companion.events import (EventBus, Problem, ReplyDone, ReplySentence, StateChanged,
+from companion.events import (EventBus, HeardNothing, Problem, ReplyDone, ReplySentence, StateChanged,
                               Touched, UserSaid, WakeHeard)
 from companion.mouth.factory import make_tts
 from companion.orchestrator import Orchestrator
@@ -23,6 +23,8 @@ def console_log(bus: EventBus) -> None:
     bus.subscribe(ReplySentence, lambda e: print(f"July ({e.mood}, {e.lang}): {e.text}"))
     bus.subscribe(ReplyDone, lambda e: print("July ignored that.") if e.ignored else None)
     bus.subscribe(Problem, lambda e: print(f"[problem in {e.where}] {e.message}"))
+    bus.subscribe(HeardNothing, lambda e: print(f"(heard nothing in {e.audio_seconds:.1f} s"
+                                                f"{': ' + e.note if e.note else ''})"))
     bus.subscribe(Touched, lambda e: print(f"(touched: {e.gesture})"))
 
 

@@ -26,6 +26,13 @@ class WakeHeard:
 
 
 @dataclass
+class HeardNothing:
+    """Listening ended without words. Not a problem (often nobody spoke), but the note says why."""
+    audio_seconds: float
+    note: str = ""
+
+
+@dataclass
 class UserSaid:
     text: str
     language: str

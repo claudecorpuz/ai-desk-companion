@@ -167,3 +167,28 @@ def test_a_repeating_problem_is_reported_once_and_retries_slow_down(monkeypatch)
     asyncio.run(o.run(turns=6))
     assert len(problems) == 1
     assert waits == [1.0, 2.0, 4.0, 8.0, 10.0, 10.0]
+
+
+def test_hearing_nothing_after_the_wake_word_says_why():
+    import companion.orchestrator as orch
+    from companion.ears.base import Transcript
+    from companion.events import HeardNothing
+
+    class Silent:
+        async def listen(self, frames, rate, start_timeout_s=None):
+            return Transcript("", "en", 0.0, 5.0, note="mic heard nothing loud enough")
+
+    o = orch.Orchestrator.__new__(orch.Orchestrator)
+    o.bus, o.stt, o.rate, o.state = EventBus(), Silent(), 16000, None
+    o.config = type("C", (), {"conversation": type("V", (), {"follow_up_seconds": 5, "beep": False})()})()
+
+    class Mic:
+        async def frames(self):
+            while True:
+                yield None
+
+    o.mic = Mic()
+    seen = []
+    o.bus.subscribe(HeardNothing, seen.append)
+    assert asyncio.run(o._one_turn("follow_up")) == "wake"
+    assert seen == []                                 # silence after a follow-up is normal
