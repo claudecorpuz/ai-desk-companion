@@ -24,6 +24,7 @@ class WindowServos:
     def __init__(self, config: HeadConfig, window: WindowDisplay | None = None):
         self._names = {config.pan.channel: "pan", config.tilt.channel: "tilt"}
         self.pulses: dict[int, float | None] = {}
+        self._last: dict[int, float] = {}  # where each servo was last sent, kept while relaxed
         self._window = window or WindowDisplay(
             DisplayConfig(driver="window", width=SIZE, height=SIZE, shape="rect", window_scale=1),
             title="July's head (preview)")
@@ -31,6 +32,7 @@ class WindowServos:
 
     def set_pulse(self, channel: int, pulse_us: float) -> None:
         self.pulses[channel] = pulse_us
+        self._last[channel] = pulse_us
         self._draw()
 
     def relax(self, channel: int) -> None:

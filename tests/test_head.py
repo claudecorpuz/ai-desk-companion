@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 from pydantic import ValidationError
 
@@ -116,3 +118,113 @@ def test_memory_servos_remember_and_relax():
     assert servos.history == [(1, 1500), (1, None)]
     servos.close()
     assert servos.closed and all(p is None for p in servos.pulses.values())
+
+
+# --- motion: one axis, pure maths ---
+
+from companion.head.head import Head  # noqa: E402
+from companion.head.motion import MIN_MOVE_S, Axis  # noqa: E402
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 100.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def test_axis_eases_from_start_to_target():
+    axis = Axis(ServoConfig(channel=1), speed_dps=90, now=0)
+    axis.go(30, now=0)            # 30 degrees at 90 deg/s, x1.5 for easing = 0.5 s
+    assert axis.at(0) == 0
+    assert 0 < axis.at(0.05) < 30 * 0.1      # slow start (smoothstep)
+    assert axis.at(0.25) == pytest.approx(15)  # half way in time = half way in distance
+    assert axis.at(0.5) == 30 and not axis.moving(0.5)
+
+
+def test_axis_holds_targets_at_the_safe_limits():
+    axis = Axis(ServoConfig(channel=1, min_deg=60, max_deg=150), speed_dps=90, now=0)
+    axis.go(-90, now=0)
+    assert axis.target == -30     # 60 - 90
+    axis.go(90, now=10)
+    assert axis.target == 60      # 150 - 90
+
+
+def test_axis_changes_course_from_where_it_is():
+    axis = Axis(ServoConfig(channel=1), speed_dps=90, now=0)
+    axis.go(40, now=0)
+    mid = axis.at(0.3)
+    axis.go(-10, now=0.3)
+    assert axis.at(0.3) == pytest.approx(mid)  # no jump when the target changes
+
+
+def test_tiny_moves_still_take_a_moment():
+    axis = Axis(ServoConfig(channel=1), speed_dps=90, now=0)
+    axis.go(0.5, now=0)
+    assert axis.moving(MIN_MOVE_S * 0.9)
+
+
+def test_servo_deg_applies_centre_and_invert():
+    assert Axis(ServoConfig(channel=1, center_deg=100), 90, 0).servo_deg(20) == 120
+    assert Axis(ServoConfig(channel=1, invert=True), 90, 0).servo_deg(20) == 70
+
+
+def test_limits_must_surround_the_centre():
+    with pytest.raises(ValidationError):
+        ServoConfig(channel=1, min_deg=100, center_deg=90)
+
+
+# --- Head: the loop that sends pulses ---
+
+def make_head(**head):
+    clock = FakeClock()
+    servos = MemoryServos()
+    return Head(servos, HeadConfig(driver="memory", **head), clock=clock), servos, clock
+
+
+def run_for(head, clock, seconds, step=0.02):
+    for _ in range(round(seconds / step)):
+        clock.now += step
+        head.update()
+
+
+def test_first_update_sends_the_centre():
+    head, servos, clock = make_head()
+    head.update()
+    assert servos.pulses == {1: 1500, 2: 1500}
+
+
+def test_look_moves_smoothly_then_stops_sending():
+    head, servos, clock = make_head(relax_after_s=0)
+    head.update()
+    head.look(pan=45)
+    run_for(head, clock, 1.0)
+    pan_pulses = [p for ch, p in servos.history if ch == 1]
+    assert pan_pulses[-1] == 2000                    # 135 servo degrees
+    assert len(pan_pulses) > 10                      # many small steps, not one jump
+    assert pan_pulses == sorted(pan_pulses)          # always the same direction
+    sent = len(servos.history)
+    run_for(head, clock, 1.0)
+    assert len(servos.history) == sent              # still: nothing more sent
+
+
+def test_servos_relax_when_still_and_wake_on_the_next_look():
+    head, servos, clock = make_head(relax_after_s=2)
+    head.update()
+    run_for(head, clock, 2.1)
+    assert servos.pulses == {1: None, 2: None}
+    head.look(tilt=10)
+    run_for(head, clock, 0.5)
+    assert servos.pulses[2] is not None and servos.pulses[1] == 1500
+
+
+def test_head_reports_and_stops_when_the_board_fails():
+    class Broken(MemoryServos):
+        def set_pulse(self, channel, pulse_us):
+            raise OSError("I2C error")
+
+    said = []
+    head = Head(Broken(), HeadConfig(driver="memory"), report=said.append)
+    asyncio.run(head.run())  # returns instead of crashing
+    assert said and "head stopped" in said[0]

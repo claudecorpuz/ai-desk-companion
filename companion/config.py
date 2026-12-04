@@ -162,6 +162,18 @@ class ServoConfig(StrictModel):
     min_us: float = Field(default=500, ge=200, le=1500)    # pulse at 0 degrees
     max_us: float = Field(default=2500, ge=1500, le=2800)  # pulse at range_deg degrees
     range_deg: float = Field(default=180, gt=0, le=360)    # how far min_us..max_us turns it
+    # Safe range and centre in servo degrees, found in step 3 (calibrate). The defaults stay
+    # well inside 0..180 so an uncalibrated head can't hit its stops or pull the cables.
+    center_deg: float = Field(default=90, ge=0, le=360)
+    min_deg: float = Field(default=45, ge=0, le=360)
+    max_deg: float = Field(default=135, ge=0, le=360)
+    invert: bool = False  # true if the servo turns the opposite way to what July means
+
+    @model_validator(mode="after")
+    def _limits_make_sense(self) -> "ServoConfig":
+        if not self.min_deg <= self.center_deg <= self.max_deg <= self.range_deg:
+            raise ValueError("need min_deg <= center_deg <= max_deg <= range_deg")
+        return self
 
 
 class HeadConfig(StrictModel):
@@ -172,6 +184,9 @@ class HeadConfig(StrictModel):
     pwm_hz: float = Field(default=50, ge=40, le=200)      # servos want a pulse every 20 ms (50 Hz)
     pan: ServoConfig = Field(default_factory=lambda: ServoConfig(channel=1))   # turns left-right
     tilt: ServoConfig = Field(default_factory=lambda: ServoConfig(channel=2))  # nods up-down
+    speed_dps: float = Field(default=90, gt=0, le=600)     # top speed, degrees per second
+    update_hz: int = Field(default=50, ge=5, le=100)       # how often a move sends a new pulse
+    relax_after_s: float = Field(default=2, ge=0, le=60)   # still this long -> servos go limp (0 = never)
 
     @model_validator(mode="after")
     def _different_channels(self) -> "HeadConfig":

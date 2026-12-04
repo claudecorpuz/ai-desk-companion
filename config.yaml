@@ -105,8 +105,19 @@ head:
     min_us: 500           #   pulse at 0 degrees   (calibrated in step 3)
     max_us: 2500          #   pulse at 180 degrees
     range_deg: 180
+    center_deg: 90        #   straight ahead      (calibrated in step 3)
+    min_deg: 45           #   safe limits, in servo degrees: 90 +- 45 until calibrated
+    max_deg: 135
+    invert: false         #   true if it turns the opposite way to what July means
   tilt:                   # nods up-down
     channel: 2
     min_us: 500
     max_us: 2500
     range_deg: 180
+    center_deg: 90        #   level
+    min_deg: 45
+    max_deg: 135
+    invert: false
+  speed_dps: 90           # top speed, degrees per second (each move eases in and out)
+  update_hz: 50           # pulses per second while moving
+  relax_after_s: 2        # still this long -> servos go limp: no hum, no heat (0 = always hold)

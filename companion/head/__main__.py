@@ -4,11 +4,13 @@
   python -m companion.head center             both servos to 90 degrees and hold (fit the arms now)
   python -m companion.head move pan 120       one servo to an angle and hold
   python -m companion.head sweep              gentle 70..110 degree sweep on each axis
+  python -m companion.head demo               smooth looks around, nods and a shake, using Head
 
 Uses the servo board on the Pi and a preview window on the PC (head.driver: auto);
 --driver overrides it. Servos hold until you press Enter, then relax.
 """
 import argparse
+import asyncio
 import time
 
 from companion.config import HeadConfig, ServoConfig, load_config
@@ -51,9 +53,42 @@ def sweep(servos: Servos, config: HeadConfig) -> None:
     hold(servos, config)
 
 
+async def demo(servos: Servos, config: HeadConfig) -> None:
+    """Head in action: every look eases in and out, and the servos relax when still."""
+    from companion.head.head import Head
+
+    head = Head(servos, config)
+    task = asyncio.create_task(head.run())
+    steps = [
+        ("look to his right", dict(pan=30), 1.2),
+        ("look to his left", dict(pan=-30), 1.5),
+        ("look up", dict(pan=0, tilt=20), 1.2),
+        ("look down", dict(tilt=-15), 1.2),
+        ("back to the middle", dict(pan=0, tilt=0), 1.0),
+        ("past the limit (held at the limit)", dict(pan=90), 1.5),
+        ("quick glance, faster than usual", dict(pan=-10, speed_dps=200), 0.6),
+    ]
+    for text, where, wait in steps:
+        print(text)
+        head.look(**where)
+        await asyncio.sleep(wait)
+    print("nod")
+    for tilt in (8, -4, 6, 0):
+        head.look(tilt=tilt, speed_dps=160)
+        await asyncio.sleep(0.25)
+    print("shake")
+    for pan in (-12, 12, -8, 0):
+        head.look(pan=pan, speed_dps=200)
+        await asyncio.sleep(0.25)
+    print(f"still: servos relax after {config.relax_after_s:g} s")
+    await asyncio.sleep(config.relax_after_s + 0.5)
+    head.stop()
+    await task
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Try July's head servos")
-    parser.add_argument("command", choices=["info", "center", "move", "sweep"])
+    parser.add_argument("command", choices=["info", "center", "move", "sweep", "demo"])
     parser.add_argument("axis", nargs="?", choices=["pan", "tilt"])
     parser.add_argument("angle", nargs="?", type=float)
     parser.add_argument("--driver", choices=["pca9685", "window", "memory"])
@@ -90,6 +125,8 @@ def main() -> None:
             hold(servos, config)
         elif args.command == "sweep":
             sweep(servos, config)
+        elif args.command == "demo":
+            asyncio.run(demo(servos, config))
     finally:
         servos.close()
 
