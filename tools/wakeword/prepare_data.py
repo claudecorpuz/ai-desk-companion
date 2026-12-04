@@ -25,7 +25,9 @@ from scipy.signal import resample_poly
 from tqdm import tqdm
 
 RATE = 16000
-DONE = ".done"  # marker file written when a folder is complete
+# Progress markers live in data/markers/, never inside the audio folders: openWakeWord uses
+# every file in those folders as audio, and a stray marker file crashes training.
+MARKERS = "markers"
 
 
 def to_16k_int16(audio: np.ndarray, rate: int) -> np.ndarray:
@@ -60,8 +62,29 @@ def save(path: Path, data: bytes) -> bool:
     return True
 
 
+def marker(folder: Path, name: str = "done") -> Path:
+    """data/markers/<folder>.<name>, e.g. data/markers/mit_rirs.done"""
+    path = folder.parent / MARKERS / f"{folder.name}.{name}"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def tidy(folder: Path) -> None:
+    """Move markers that older versions of this script left inside the audio folder."""
+    if not folder.is_dir():
+        return
+    for old in folder.glob(".*"):
+        if old.is_file():
+            old.replace(marker(folder, old.name.lstrip(".")))
+
+
+def mark_done(folder: Path, count: int) -> None:
+    marker(folder).write_text(str(count))
+
+
 def is_done(folder: Path) -> bool:
-    if (folder / DONE).exists():
+    tidy(folder)
+    if marker(folder).exists():
         print(f"have {folder.name}/ ({sum(1 for _ in folder.glob('*.wav'))} clips)")
         return True
     folder.mkdir(parents=True, exist_ok=True)
@@ -79,7 +102,7 @@ def mit_rirs(out: Path) -> None:
     for i, row in enumerate(tqdm(ds, desc="MIT room echoes")):
         name = Path(row["audio"].get("path") or f"rir_{i}.wav").stem + ".wav"
         n += save(out / name, audio_bytes(row["audio"]))
-    (out / DONE).write_text(str(n))
+    mark_done(out, n)
 
 
 def audioset(out: Path, work: Path, shards: int = 4) -> None:
@@ -95,9 +118,9 @@ def audioset(out: Path, work: Path, shards: int = 4) -> None:
 
     n = 0
     for i in range(shards):
-        marker = out / f".shard{i:02d}"
-        if marker.exists():
-            n += int(marker.read_text())
+        shard_done = marker(out, f"shard{i:02d}")
+        if shard_done.exists():
+            n += int(shard_done.read_text())
             continue
         name = f"data/bal_train/{i:02d}.parquet"
         path = hf_hub_download("agkphysics/AudioSet", name, repo_type="dataset", local_dir=work)
@@ -108,10 +131,10 @@ def audioset(out: Path, work: Path, shards: int = 4) -> None:
                 for vid, audio in zip(batch.column("video_id").to_pylist(), batch.column("audio").to_pylist()):
                     k += save(out / f"{vid}.wav", audio_bytes(audio))
                     bar.update()
-        marker.write_text(str(k))
+        shard_done.write_text(str(k))
         n += k
         Path(path).unlink()  # the WAVs are all we need
-    (out / DONE).write_text(str(n))
+    mark_done(out, n)
 
 
 def fma(out: Path, hours: float = 1.0) -> None:
@@ -138,7 +161,7 @@ def fma(out: Path, hours: float = 1.0) -> None:
                         bar.update()
                     if n >= want:
                         break
-    (out / DONE).write_text(str(n))
+    mark_done(out, n)
 
 
 def main() -> None:
