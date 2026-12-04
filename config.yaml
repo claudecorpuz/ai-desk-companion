@@ -116,7 +116,7 @@ head:
     range_deg: 180
     center_deg: 90        #   level
     min_deg: 80
-    max_deg: 105
+    max_deg: 100
     invert: false
   speed_dps: 90           # top speed, degrees per second (each move eases in and out)
   update_hz: 50           # pulses per second while moving
