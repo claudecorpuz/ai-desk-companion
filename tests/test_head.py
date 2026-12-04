@@ -81,15 +81,20 @@ def test_setup_relaxes_everything_then_sets_50_hz():
 def test_set_pulse_writes_on_0_and_off_after_the_counts():
     bus = FakeBus()
     servos = PCA9685Servos(HeadConfig(), bus=bus)
-    servos.set_pulse(2, 1500)  # channel 2 = chip output 1, registers from 0x0A
-    assert bus.writes[-1] == (0x44, LED0_ON_L + 4, [0, 0, 307 & 0xFF, 307 >> 8])
+    servos.set_pulse(2, 1500)  # board channel 2 = chip output 2 (measured on the Pi)
+    assert bus.writes[-1] == (0x44, LED0_ON_L + 4 * 2, [0, 0, 307 & 0xFF, 307 >> 8])
 
 
 def test_relax_sets_full_off():
     bus = FakeBus()
     servos = PCA9685Servos(HeadConfig(), bus=bus)
-    servos.relax(1)
-    assert bus.writes[-1] == (0x44, LED0_ON_L, [0, 0, 0, FULL_OFF])
+    servos.relax(1)  # board channel 1 = chip output 3
+    assert bus.writes[-1] == (0x44, LED0_ON_L + 4 * 3, [0, 0, 0, FULL_OFF])
+
+
+def test_board_channels_are_the_chip_outputs_in_reverse():
+    from companion.head.pca9685 import CHIP_OUTPUT
+    assert CHIP_OUTPUT == {1: 3, 2: 2, 3: 1, 4: 0}
 
 
 def test_unknown_channel_is_refused():

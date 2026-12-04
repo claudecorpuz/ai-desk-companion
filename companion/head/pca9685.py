@@ -8,8 +8,9 @@ How the chip works:
   20 ms period. We switch on at count 0 and off after `counts`, so the pulse is counts long.
 - Bit 4 of the OFF-high register = "full off": no pulse at all, the servo relaxes.
 
-PiicoDev's channels 1..4 (printed on the board) are assumed to be the chip's outputs 0..3.
-Step 3 checks that on the Pi; if it's wrong, only CHIP_OUTPUT changes.
+PiicoDev's channels 1..4 (printed on the board) are the chip's outputs in REVERSE: channel 1 is
+output 3, channel 4 is output 0. Found on the Pi on 4 Dec 2026 with `python -m companion.head find`
+(pan on channel 1 moved with output 3, tilt on channel 2 with output 2).
 """
 from companion.config import HeadConfig
 from companion.head.servo_math import pulse_us_to_counts
@@ -32,7 +33,7 @@ FULL_OFF = 0x10        # bit 4 of an OFF-high register
 OSCILLATOR_HZ = 25_000_000  # the chip's internal clock
 
 CHANNELS = 4
-CHIP_OUTPUT = {1: 0, 2: 1, 3: 2, 4: 3}  # PiicoDev channel -> PCA9685 output
+CHIP_OUTPUT = {1: 3, 2: 2, 3: 1, 4: 0}  # PiicoDev channel -> PCA9685 output (measured, see above)
 
 
 def prescale_for(pwm_hz: float, oscillator_hz: float = OSCILLATOR_HZ) -> int:
