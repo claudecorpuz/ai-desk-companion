@@ -6,6 +6,7 @@
   python -m companion.head sweep              gentle 70..110 degree sweep on each axis
   python -m companion.head demo               smooth looks around, nods and a shake, using Head
   python -m companion.head conversation       the head reacting to a pretend conversation and touches
+  python -m companion.head calibrate          find each servo's centre, safe limits and direction
 
 Uses the servo board on the Pi and a preview window on the PC (head.driver: auto);
 --driver overrides it. Servos hold until you press Enter, then relax.
@@ -126,7 +127,8 @@ async def conversation(servos: Servos, config: HeadConfig) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Try July's head servos")
-    parser.add_argument("command", choices=["info", "center", "move", "sweep", "demo", "conversation"])
+    parser.add_argument("command", choices=["info", "center", "move", "sweep", "demo", "conversation",
+                                            "calibrate"])
     parser.add_argument("axis", nargs="?", choices=["pan", "tilt"])
     parser.add_argument("angle", nargs="?", type=float)
     parser.add_argument("--driver", choices=["pca9685", "window", "memory"])
@@ -167,6 +169,12 @@ def main() -> None:
             asyncio.run(demo(servos, config))
         elif args.command == "conversation":
             asyncio.run(conversation(servos, config))
+        elif args.command == "calibrate":
+            from pathlib import Path
+
+            from companion.head.calibrate import calibrate
+
+            calibrate(servos, config, Path(args.config))
     finally:
         servos.close()
 
