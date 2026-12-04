@@ -50,18 +50,14 @@ class WindowServos:
         c = SIZE // 2
         d.line((20, c, SIZE - 20, c), fill=(60, 60, 70))
         d.line((c, 20, c, SIZE - 40), fill=(60, 60, 70))
-        pan = tilt = None
-        for channel, pulse in self.pulses.items():
-            name = self._names.get(channel)
-            if name == "pan":
-                pan = pulse
-            elif name == "tilt":
-                tilt = pulse
+        names = {name: channel for channel, name in self._names.items()}
+        pan, tilt = self.pulses.get(names["pan"]), self.pulses.get(names["tilt"])
+        last_pan, last_tilt = self._last.get(names["pan"]), self._last.get(names["tilt"])
         # Higher pan angle = dot further left, higher tilt = further up. Which way the real
         # servos turn is found in step 3 (calibration), not here.
-        x =c - (pulse_to_angle(pan) - 90) / 90 * (c - 30) if pan else c
-        y = c - (pulse_to_angle(tilt) - 90) / 90 * (c - 50) if tilt else c
-        colour = (90, 210, 230) if pan and tilt else (110, 110, 110)
+        x = c - (pulse_to_angle(last_pan) - 90) / 90 * (c - 30) if last_pan else c
+        y = c - (pulse_to_angle(last_tilt) - 90) / 90 * (c - 50) if last_tilt else c
+        colour = (90, 210, 230) if pan and tilt else (110, 110, 110)  # grey = relaxed
         d.ellipse((x - 14, y - 14, x + 14, y + 14), fill=colour)
 
         def label(pulse: float | None) -> str:
