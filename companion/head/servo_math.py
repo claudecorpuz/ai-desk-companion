@@ -1,8 +1,5 @@
 """The two small sums that turn "point the head at 120 degrees" into numbers the chip understands.
 
-YOUR EXERCISE (Phase 4 step 2): replace each `raise NotImplementedError` with the real code,
-then run `python -m pytest tests/test_head.py -k math` until those tests pass.
-
 1. angle_to_pulse_us: a servo turns 0..range_deg degrees as its pulse goes min_us..max_us.
    It's a straight line, like mapping a percentage onto a progress bar:
        0 degrees          -> min_us
@@ -24,9 +21,13 @@ COUNTS = 4096  # the PCA9685 splits every PWM period into this many steps (12 bi
 def angle_to_pulse_us(angle_deg: float, min_us: float, max_us: float,
                       range_deg: float = 180) -> float:
     """Degrees -> pulse width in microseconds, clamped to 0..range_deg."""
-    raise NotImplementedError("Your exercise: see the note at the top of this file")
+    angle = min(max(angle_deg, 0), range_deg)  # clamp: never past either end
+    fraction = angle / range_deg               # 0.0 at one end, 1.0 at the other
+    return min_us + fraction * (max_us - min_us)
 
 
 def pulse_us_to_counts(pulse_us: float, pwm_hz: float) -> int:
     """Pulse width in microseconds -> PCA9685 counts (0..4095) at this PWM frequency."""
-    raise NotImplementedError("Your exercise: see the note at the top of this file")
+    period_us = 1_000_000 / pwm_hz             # 50 Hz -> 20_000 us per period
+    counts = round(pulse_us / period_us * COUNTS)
+    return min(max(counts, 0), COUNTS - 1)     # keep within the chip's 12 bits
