@@ -95,3 +95,14 @@ def test_summary_marks_changes():
     text = summary(HeadConfig(driver="memory"), {"pan": Result(92, 45, 135, False)})
     assert "pan.center_deg" in text and "changed" in text.splitlines()[0]
     assert "changed" not in text.splitlines()[1]
+
+
+def test_warnings_catch_a_centre_moved_to_a_limit():
+    from companion.head.calibrate import Result, warnings
+    good = {"pan": Result(92, 50, 135, False), "tilt": Result(88, 60, 120, False)}
+    assert warnings(good) == []
+    bad = {"pan": Result(45, 45, 134, False), "tilt": Result(0, 0, 33, True)}
+    found = warnings(bad)
+    assert any(w.startswith("pan: centre 45 is far") for w in found)
+    assert any(w.startswith("pan: centre 45 is (almost) at a limit") for w in found)
+    assert any(w.startswith("tilt:") for w in found)
