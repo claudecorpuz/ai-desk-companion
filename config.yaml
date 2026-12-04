@@ -35,8 +35,8 @@ stt:
   fallback_model: tiny    # local Whisper used if Azure fails (none to turn off)
 
 wake:
-  model: hey_jarvis       # built-in name, or a trained file like data/wakeword/hey_july.onnx (step 8)
-  threshold: 0.5          # 0 to 1: higher = fewer false wakes, but may miss you
+  model: data/wakeword/hey_july.onnx   # trained on the PC (tools/wakeword); copy to the Pi with scp. Built-in test model: hey_jarvis
+  threshold: 0.4          # 0 to 1: higher = fewer false wakes, but may miss you. v2 test: 0.4 = 16/20 heard, 0 false wakes in 10 min
 
 tts:
   routes:                 # which engine speaks each language the brain tags
