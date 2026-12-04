@@ -106,3 +106,15 @@ def test_warnings_catch_a_centre_moved_to_a_limit():
     assert any(w.startswith("pan: centre 45 is far") for w in found)
     assert any(w.startswith("pan: centre 45 is (almost) at a limit") for w in found)
     assert any(w.startswith("tilt:") for w in found)
+
+
+def test_roll_mode_asks_about_leaning_not_looking_up():
+    questions = []
+
+    def ask(q):
+        questions.append(q)
+        return True
+
+    calibrator = Calibrator(MemoryServos(), iter(["\r"] * 6), ask=ask, say=lambda t: None)
+    calibrator.run(HeadConfig(driver="memory", tilt_mode="roll"))
+    assert "lean his head to HIS right" in questions[1]

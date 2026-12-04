@@ -109,7 +109,8 @@ head:
     min_deg: 45           #   safe limits, in servo degrees: 90 +- 45 until calibrated
     max_deg: 135
     invert: false         #   true if it turns the opposite way to what July means
-  tilt:                   # nods up-down
+  tilt_mode: roll         # nod = tilt servo tips the head up/down; roll = bracket turned 90 deg, head cocks sideways (option E)
+  tilt:                   # nods up-down (roll mode: leans sideways, + = July's right)
     channel: 2
     min_us: 500
     max_us: 2500

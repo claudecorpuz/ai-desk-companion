@@ -183,7 +183,10 @@ class HeadConfig(StrictModel):
     address: int = Field(default=0x44, ge=0x03, le=0x77)  # PiicoDev Servo Driver default
     pwm_hz: float = Field(default=50, ge=40, le=200)      # servos want a pulse every 20 ms (50 Hz)
     pan: ServoConfig = Field(default_factory=lambda: ServoConfig(channel=1))   # turns left-right
-    tilt: ServoConfig = Field(default_factory=lambda: ServoConfig(channel=2))  # nods up-down
+    tilt: ServoConfig = Field(default_factory=lambda: ServoConfig(channel=2))  # nods up-down, or leans (tilt_mode)
+    # How the tilt servo is mounted: nod = the head tips up/down (+ = looks up);
+    # roll = the bracket is turned 90 degrees so the head cocks sideways (+ = leans to HIS right)
+    tilt_mode: Literal["nod", "roll"] = "nod"
     speed_dps: float = Field(default=90, gt=0, le=600)     # top speed, degrees per second
     update_hz: int = Field(default=50, ge=5, le=100)       # how often a move sends a new pulse
     relax_after_s: float = Field(default=2, ge=0, le=60)   # still this long -> servos go limp (0 = never)

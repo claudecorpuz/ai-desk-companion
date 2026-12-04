@@ -97,7 +97,8 @@ class Calibrator:
 
     def axis(self, name: str, axis: ServoConfig) -> Result:
         top = axis.range_deg
-        ahead = "faces straight ahead" if name == "pan" else "is level"
+        ahead = ("faces straight ahead" if name == "pan" else
+                 "is upright, not leaning" if self.tilt_mode == "roll" else "is level")
         self.say(f"\n== {name} (channel {axis.channel}) ==\n")
         self.say(f"1. Centre. If July already {ahead}, just press Enter. Otherwise nudge a few "
                  f"degrees until he does. (Don't look for the ends yet: that's steps 2 and 3.)\n")
@@ -115,8 +116,12 @@ class Calibrator:
         time.sleep(0.3)
         test = min(center + DIRECTION_TEST_DEG, high)
         self._move(axis, test)
-        question = ("Did July turn to HIS right (your left)?" if name == "pan"
-                    else "Did July look UP?")
+        if name == "pan":
+            question = "Did July turn to HIS right (your left)?"
+        elif self.tilt_mode == "roll":
+            question = "Did July lean his head to HIS right (your left)?"
+        else:
+            question = "Did July look UP?"
         invert = not self.ask(f"\n   {question}")
         self._move(axis, center)
         time.sleep(0.3)
@@ -124,7 +129,10 @@ class Calibrator:
         self.say("\n")
         return Result(center, low, high, invert)
 
+    tilt_mode = "nod"
+
     def run(self, config: HeadConfig) -> dict[str, Result]:
+        self.tilt_mode = config.tilt_mode
         return {"pan": self.axis("pan", config.pan), "tilt": self.axis("tilt", config.tilt)}
 
 

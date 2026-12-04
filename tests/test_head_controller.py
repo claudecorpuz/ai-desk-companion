@@ -166,6 +166,47 @@ def test_look_at_turns_part_way_towards_it():
     assert len(head.looks) == count
 
 
+# --- roll mode (option E): the tilt servo cocks the head sideways ---
+
+from companion.head.controller import ROLL_POSES, ROLL_SLEEPY  # noqa: E402
+
+
+def test_roll_mode_uses_head_cocks():
+    bus, clock, head, controller = make(tilt_mode="roll")
+    bus.publish(StateChanged(State.LISTENING))
+    assert head.last == ROLL_POSES[State.LISTENING] and head.last[1] > 0   # curious cock
+    bus.publish(StateChanged(State.THINKING))
+    assert head.last == ROLL_POSES[State.THINKING] and head.last[1] < 0    # leans the other way
+
+
+def test_roll_mode_sways_both_ways_while_speaking():
+    bus, clock, head, controller = make(tilt_mode="roll")
+    bus.publish(StateChanged(State.SPEAKING))
+    wait(clock, controller, 6)
+    leans = [tilt for _, tilt, _ in head.looks]
+    assert max(leans) > 0 and min(leans) < 0                   # a sway, not a one-way nod
+    assert head.looks[-1][:2] == ROLL_POSES[State.SPEAKING] or 0 in leans[1:]  # comes back upright between sways
+
+
+def test_roll_mode_gets_sleepy_by_leaning():
+    bus, clock, head, controller = make(tilt_mode="roll", sleepy_after_min=1)
+    bus.publish(StateChanged(State.IDLE))
+    wait(clock, controller, 61)
+    assert controller.sleeping and head.last == ROLL_SLEEPY
+
+
+def test_roll_mode_glances_and_look_at_only_turn():
+    bus, clock, head, controller = make(tilt_mode="roll")
+    bus.publish(StateChanged(State.IDLE))
+    bus.publish(Glanced(1.0, 1.0))
+    assert head.last[1] == 0
+    bus.publish(StateChanged(State.LISTENING))
+    head.position = (0.0, ROLL_POSES[State.LISTENING][1])
+    bus.publish(LookAt(0.5, 1.0))                              # something up and to the right
+    pan, tilt = head.last
+    assert pan > 0 and tilt == ROLL_POSES[State.LISTENING][1]  # turned, didn't lean for it
+
+
 # --- HeadRuntime: start and stop the whole head ---
 
 import asyncio  # noqa: E402

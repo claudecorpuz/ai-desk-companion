@@ -14,11 +14,19 @@ the event bus and tells the Head where to point. The orchestrator never knows th
 
 All angles are degrees from centre (pan + = July's right, tilt + = up) and are multiplied by
 head.liveliness, so 0.5 = a calmer July, 0 = a head that stays put.
+
+head.tilt_mode picks one of two sets of moves. `nod` (above) is for a tilt servo that tips the
+head up and down. `roll` (option E: the bracket turned 90 degrees) cocks the head sideways
+instead, so tilt + = leans to HIS right: a curious cock while listening, a lean the other way
+while thinking, gentle sways instead of nods, a slow lean to one side when sleepy. A rolled head
+can't look up or down, so the camera's LookAt only turns it left-right. (The camera picture tilts
+with the head: Phase 5 must rotate it back by the head's lean before finding faces.)
 """
 import asyncio
 import random
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from companion.config import HeadConfig
 from companion.events import (EventBus, Glanced, LookAt, Problem, State, StateChanged, Touched,
@@ -56,12 +64,47 @@ TOUCH_GESTURES = {"tap": WIGGLE, "double_tap": BOUNCE, "long_press": LEAN_IN}
 
 Step = tuple[float, float, float, float]
 
+# --- roll (option E): the same moments, as head-cocks. tilt + = leans to July's right ---
+ROLL_POSES = {
+    State.IDLE: (0.0, 0.0),
+    State.LISTENING: (0.0, 8.0),     # the curious "hm?" cock
+    State.THINKING: (12.0, -8.0),    # turns aside, leans the other way
+    State.SPEAKING: (0.0, 0.0),
+}
+ROLL_SLEEPY = (0.0, -10.0)           # slowly sinks to one side
+ROLL_GLANCE = (15.0, 0.0)            # glances only turn him; up/down glances can't be followed
+SWAY = [(0.0, 0, 3, 60), (0.6, 0, -3, 60), (1.2, 0, 0, 60)]                  # instead of a nod
+SHIMMY = [(0.0, 0, 8, 250), (0.15, 0, -8, 250), (0.3, 0, 4, 200), (0.45, 0, 0, 150)]
+LEAN_TO_FINGER = [(0.0, 0, 8, 30), (2.5, 0, 0, 40)]
+COCK = [(0.0, 0, 8, 220), (0.35, 0, 0, 120)]                                 # perk up
+LEAN_DOWN = [(0.0, 0, -8, 60), (2.0, 0, 0, 60)]                              # droop
+
+
+@dataclass(frozen=True)
+class Moves:
+    poses: dict[State, tuple[float, float]]
+    sleepy: tuple[float, float]
+    glance: tuple[float, float]
+    follow_tilt: bool            # can LookAt move tilt? (no when it rolls)
+    talk: list[Step]
+    perk_up: list[Step]
+    droop: list[Step]
+    touches: dict[str, list[Step]]
+
+
+MOVES = {
+    "nod": Moves(POSES, SLEEPY, GLANCE, True, NOD, PERK_UP, DROOP, TOUCH_GESTURES),
+    "roll": Moves(ROLL_POSES, ROLL_SLEEPY, ROLL_GLANCE, False, SWAY, COCK, LEAN_DOWN,
+                  {"tap": WIGGLE, "double_tap": SHIMMY, "long_press": LEAN_TO_FINGER}),
+}
+
 
 class HeadController:
     def __init__(self, bus: EventBus, head: Head, config: HeadConfig,
                  clock: Callable[[], float] = time.monotonic, rng: random.Random | None = None):
         self.head, self.config, self.clock = head, config, clock
         self.rng = rng or random.Random()
+        self.moves = MOVES[config.tilt_mode]
         self.state: State | None = None
         self._pose = (0.0, 0.0)
         self._steps: list[tuple[float, float, float, float]] = []  # (when, pan, tilt, speed)
@@ -98,7 +141,7 @@ class HeadController:
         self._sleepy_at = now + minutes * 60 if minutes > 0 else None
         if self.sleeping:
             self.sleeping = False
-            self._set_pose(*POSES[State.IDLE], speed=45)
+            self._set_pose(*self.moves.poses[State.IDLE], speed=45)
 
     # --- event handlers (called by the bus; must return quickly) -----------------------
     def _on_state(self, event: StateChanged) -> None:
@@ -112,14 +155,14 @@ class HeadController:
             self._sleepy_at = None
         if event.state == State.SPEAKING:
             self._next_nod = now + self.rng.uniform(*NOD_GAP_S) / 2
-        self._set_pose(*POSES[event.state], speed=60 if event.state == State.IDLE else None)
+        self._set_pose(*self.moves.poses[event.state], speed=60 if event.state == State.IDLE else None)
 
     def _on_wake(self, event: WakeHeard) -> None:
         self.sleeping = False
-        self._gesture(PERK_UP)
+        self._gesture(self.moves.perk_up)
 
     def _on_problem(self, event: Problem) -> None:
-        self._gesture(DROOP)
+        self._gesture(self.moves.droop)
 
     def _idle(self) -> bool:
         return self.state in (None, State.IDLE)
@@ -132,14 +175,15 @@ class HeadController:
             x, y = SWIPES[event.gesture]
             pan, tilt = x * SWIPE_TURN[0], y * SWIPE_TURN[1]
             self._gesture([(0.0, pan, tilt, 120), (SWIPE_HOLD_S, 0, 0, 60)])
-        elif event.gesture in TOUCH_GESTURES:
-            self._gesture(TOUCH_GESTURES[event.gesture])
+        elif event.gesture in self.moves.touches:
+            self._gesture(self.moves.touches[event.gesture])
 
     def _on_glanced(self, event: Glanced) -> None:
         if not (self.config.idle_glances and self._idle()) or self.sleeping or self._steps:
             return
         # The eyes look to YOUR right (x +) = July looks to HIS left = pan -
-        pan, tilt = self._scaled(-event.x * GLANCE[0], -event.y * GLANCE[1])
+        glance = self.moves.glance
+        pan, tilt = self._scaled(-event.x * glance[0], -event.y * glance[1])
         self.head.look(self._pose[0] + pan, self._pose[1] + tilt, speed_dps=60)
 
     def _on_look_at(self, event: LookAt) -> None:
@@ -147,7 +191,8 @@ class HeadController:
             return
         pan, tilt = self.head.position
         pan += event.x * CAMERA_HALF_FOV[0] * FOLLOW_GAIN
-        tilt += event.y * CAMERA_HALF_FOV[1] * FOLLOW_GAIN
+        if self.moves.follow_tilt:
+            tilt += event.y * CAMERA_HALF_FOV[1] * FOLLOW_GAIN
         self._steps.clear()
         self._pose = (pan, tilt)  # not scaled: this is where something really is
         self.head.look(pan, tilt)
@@ -159,12 +204,12 @@ class HeadController:
             _, pan, tilt, speed = self._steps.pop(0)
             self.head.look(self._pose[0] + pan, self._pose[1] + tilt, speed_dps=speed)
         if self._next_nod is not None and now >= self._next_nod and not self._steps:
-            self._gesture(NOD)
+            self._gesture(self.moves.talk)
             self._next_nod = now + self.rng.uniform(*NOD_GAP_S)
         if self._sleepy_at is not None and now >= self._sleepy_at and not self._steps:
             self._sleepy_at = None
             self.sleeping = True
-            self._set_pose(*SLEEPY, speed=15)  # slowly, like nodding off
+            self._set_pose(*self.moves.sleepy, speed=15)  # slowly, like nodding off
 
     async def run(self) -> None:
         self._running = True
