@@ -8,6 +8,7 @@ from companion.config import load_config
 from companion.ears.factory import make_stt
 from companion.ears.openwakeword_wake import OpenWakeWord
 from companion.face.runtime import Face
+from companion.head.runtime import HeadRuntime
 from companion.events import (EventBus, Problem, ReplyDone, ReplySentence, StateChanged,
                               Touched, UserSaid, WakeHeard)
 from companion.mouth.factory import make_tts
@@ -43,10 +44,13 @@ async def main() -> None:
         tts=make_tts(config.tts),
     )
     face = Face.start(config, bus)  # subscribes to the bus; the orchestrator doesn't know
+    head = HeadRuntime.start(config, bus)  # the same: turns his head along with the conversation
     print(f"Ready. Say the wake word ('{config.wake.model}'). Ctrl+C to stop.")
     try:
         await orchestrator.run()
     finally:
+        if head:
+            await head.close()  # back to the middle, then the servos relax
         if face:
             await face.close()  # blank the screen and switch the backlight off
 

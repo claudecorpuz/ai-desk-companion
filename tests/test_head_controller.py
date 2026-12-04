@@ -164,3 +164,46 @@ def test_look_at_turns_part_way_towards_it():
     count = len(head.looks)
     bus.publish(LookAt(None))         # lost it: stay put
     assert len(head.looks) == count
+
+
+# --- HeadRuntime: start and stop the whole head ---
+
+import asyncio  # noqa: E402
+
+from companion.config import load_config  # noqa: E402
+from companion.head.runtime import HeadRuntime  # noqa: E402
+
+
+def config_with_head(**head):
+    base = load_config()
+    return base.model_copy(update={"head": HeadConfig(**head)})
+
+
+def test_head_runtime_returns_none_when_turned_off():
+    assert HeadRuntime.start(config_with_head(driver="none"), EventBus()) is None
+
+
+def test_a_broken_servo_board_keeps_july_going(monkeypatch):
+    def broken(config):
+        raise OSError("no I2C device at 0x44")
+
+    monkeypatch.setattr("companion.head.runtime.make_servos", broken)
+    said = []
+    assert HeadRuntime.start(config_with_head(driver="memory"), EventBus(), report=said.append) is None
+    assert "carrying on without a head" in said[0]
+
+
+def test_head_runtime_reacts_then_parks_and_relaxes():
+    async def scenario():
+        bus = EventBus()
+        runtime = HeadRuntime.start(config_with_head(driver="memory"), bus)
+        bus.publish(StateChanged(State.THINKING))
+        await asyncio.sleep(0.5)
+        moved = dict(runtime.servos.pulses)
+        await runtime.close()
+        return runtime, moved
+
+    runtime, moved = asyncio.run(scenario())
+    assert moved[1] != 1500                               # turned for the thinking pose
+    assert runtime.servos.closed
+    assert [p for ch, p in runtime.servos.history if ch == 1 and p][-1] == 1500  # parked in the middle

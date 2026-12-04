@@ -5,7 +5,7 @@
   python -m companion.face moods   show each mood on the display for 2 seconds
   python -m companion.face demo    the animated face: moods, blinking, glancing, talking
   python -m companion.face touch   print each tap, double tap, long press and swipe (Ctrl+C stops)
-  python -m companion.face pet     the living face reacting to touches, no voice (Ctrl+C stops)
+  python -m companion.face pet     the living face (and head) reacting to touches, no voice (Ctrl+C stops)
 
 Uses the real screen on the Pi and a preview window on the PC (display.driver: auto);
 --driver overrides it.
@@ -129,8 +129,10 @@ def try_touch(display: Display, app_config, raw: bool = False) -> None:
 
 
 async def pet(config: AppConfig) -> None:
-    """The whole face (animator + controller + touch) on an idle July, without the voice.
-    Tap, double tap, hold, swipe; on the PC, use the mouse on the window."""
+    """The whole face (animator + controller + touch) and the head on an idle July, without the
+    voice. Tap, double tap, hold, swipe; on the PC, use the mouse on the window."""
+    from companion.head.runtime import HeadRuntime
+
     bus = EventBus()
     bus.subscribe(Touched, lambda e: print(f"{e.gesture:<12} x={e.x:3d} y={e.y:3d}"))
     face = Face.start(config, bus)
@@ -139,12 +141,15 @@ async def pet(config: AppConfig) -> None:
         return
     if face.touch is None:
         print("No touch: the face will just idle")
+    head = HeadRuntime.start(config, bus)
     bus.publish(StateChanged(State.IDLE))  # what the orchestrator does at start
     print("Touch July. Ctrl+C stops.")
     try:
         while getattr(face.display, "open", True):  # the PC window can be closed
             await asyncio.sleep(0.2)
     finally:
+        if head:
+            await head.close()
         await face.close()
 
 

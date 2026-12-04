@@ -78,7 +78,9 @@ class WindowDisplay:
                 return
             try:
                 frame = self._mailbox.get_nowait()
-                photo = ImageTk.PhotoImage(frame)  # keep a reference or Tk shows nothing
+                photo = ImageTk.PhotoImage(frame, master=root)  # keep a reference or Tk shows nothing
+                # master=root: with two windows (face + head preview), each image must belong
+                # to its own window, not to whichever Tk started first
                 label.configure(image=photo)
             except queue.Empty:
                 pass
