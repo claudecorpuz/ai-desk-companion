@@ -27,7 +27,8 @@ class WindowServos:
         self._last: dict[int, float] = {}  # where each servo was last sent, kept while relaxed
         self._window = window or WindowDisplay(
             DisplayConfig(driver="window", width=SIZE, height=SIZE, shape="rect", window_scale=1),
-            title="July's head (preview)")
+            title="July's head (preview)",
+            position=(40 + 2 * 240 + 60, 40))  # to the right of the face window (240 px x2)
         self._draw()
 
     def set_pulse(self, channel: int, pulse_us: float) -> None:

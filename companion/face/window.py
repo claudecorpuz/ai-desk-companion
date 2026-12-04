@@ -34,7 +34,8 @@ def classify(dx: float, dy: float, held_s: float, long_press_s: float = LONG_PRE
 
 
 class WindowDisplay:
-    def __init__(self, config: DisplayConfig, title: str = "July"):
+    def __init__(self, config: DisplayConfig, title: str = "July",
+                 position: tuple[int, int] = (40, 40)):
         self.width, self.height, self.shape = config.width, config.height, config.shape
         self.scale = config.window_scale
         self.brightness = float(config.brightness)
@@ -44,6 +45,7 @@ class WindowDisplay:
         self._mask = self._round_mask() if self.shape == "round" else None
         self.on_touch: OnTouch | None = None  # set by WindowTouch; called on the Tk thread
         self.long_press_s = LONG_PRESS_S
+        self._position = position  # where on the screen (pixels from the top-left)
         self._thread = threading.Thread(target=self._run, args=(title,), daemon=True)
         self._thread.start()
         self._ready.wait(timeout=5)
@@ -67,6 +69,11 @@ class WindowDisplay:
         root = tk.Tk()
         root.title(title)
         root.resizable(False, False)
+        root.geometry(f"+{self._position[0]}+{self._position[1]}")
+        # Started from a terminal, a Tk window can open behind it: bring it to the front once
+        root.lift()
+        root.attributes("-topmost", True)
+        root.after(500, lambda: root.attributes("-topmost", False))
         label = tk.Label(root, bg="#282828", bd=0)
         label.pack()
         photo = None
