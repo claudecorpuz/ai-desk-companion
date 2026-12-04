@@ -5,6 +5,7 @@
   python -m companion.head move pan 120       one servo to an angle and hold
   python -m companion.head sweep              gentle 70..110 degree sweep on each axis
   python -m companion.head demo               smooth looks around, nods and a shake, using Head
+  python -m companion.head conversation       the head reacting to a pretend conversation and touches
 
 Uses the servo board on the Pi and a preview window on the PC (head.driver: auto);
 --driver overrides it. Servos hold until you press Enter, then relax.
@@ -86,9 +87,46 @@ async def demo(servos: Servos, config: HeadConfig) -> None:
     await task
 
 
+async def conversation(servos: Servos, config: HeadConfig) -> None:
+    """Plays the events a real conversation sends, so you can watch HeadController react."""
+    from companion.events import (EventBus, Glanced, Problem, State, StateChanged, Touched,
+                                  WakeHeard)
+    from companion.head.controller import HeadController
+    from companion.head.head import Head
+
+    bus = EventBus()
+    head = Head(servos, config)
+    controller = HeadController(bus, head, config)
+    tasks = [asyncio.create_task(head.run()), asyncio.create_task(controller.run())]
+    script = [
+        ("idle", StateChanged(State.IDLE), 1.0),
+        ("eyes glance to your right -> he turns to his left", Glanced(0.6, -0.2), 1.5),
+        ("eyes back to the middle", Glanced(0.0, 0.0), 1.0),
+        ("'hey July' -> perks up", WakeHeard(0.9), 0.4),
+        ("listening: chin up, looking at you", StateChanged(State.LISTENING), 2.0),
+        ("thinking: looks up and aside", StateChanged(State.THINKING), 2.0),
+        ("speaking: small nods", StateChanged(State.SPEAKING), 5.0),
+        ("back to idle", StateChanged(State.IDLE), 1.5),
+        ("tap -> wiggle", Touched("tap", 120, 120), 1.2),
+        ("double tap -> bounce", Touched("double_tap", 120, 120), 1.2),
+        ("long press -> leans in", Touched("long_press", 120, 120), 3.2),
+        ("swipe left -> turns to his right", Touched("swipe_left", 120, 120), 2.0),
+        ("a problem -> droops", Problem("demo", "pretend"), 2.5),
+    ]
+    for text, event, wait in script:
+        print(text)
+        bus.publish(event)
+        await asyncio.sleep(wait)
+    print(f"still: servos relax after {config.relax_after_s:g} s")
+    await asyncio.sleep(config.relax_after_s + 0.5)
+    head.stop()
+    controller.stop()
+    await asyncio.gather(*tasks)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Try July's head servos")
-    parser.add_argument("command", choices=["info", "center", "move", "sweep", "demo"])
+    parser.add_argument("command", choices=["info", "center", "move", "sweep", "demo", "conversation"])
     parser.add_argument("axis", nargs="?", choices=["pan", "tilt"])
     parser.add_argument("angle", nargs="?", type=float)
     parser.add_argument("--driver", choices=["pca9685", "window", "memory"])
@@ -127,6 +165,8 @@ def main() -> None:
             sweep(servos, config)
         elif args.command == "demo":
             asyncio.run(demo(servos, config))
+        elif args.command == "conversation":
+            asyncio.run(conversation(servos, config))
     finally:
         servos.close()
 

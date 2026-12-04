@@ -53,6 +53,22 @@ class Touched:
 
 
 @dataclass
+class Glanced:
+    """The face's eyes picked somewhere to glance (idle). The head turns along with them.
+    x, y = -1..1 on the screen as you look at it: x + = your right, y + = down."""
+    x: float
+    y: float
+
+
+@dataclass
+class LookAt:
+    """Something to look at, as seen by the camera (Phase 5): x, y = -1..1 across the
+    picture (x + = July's right, y + = up); x None = lost it."""
+    x: float | None
+    y: float = 0.0
+
+
+@dataclass
 class Problem:
     where: str
     message: str

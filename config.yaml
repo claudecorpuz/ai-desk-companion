@@ -121,3 +121,6 @@ head:
   speed_dps: 90           # top speed, degrees per second (each move eases in and out)
   update_hz: 50           # pulses per second while moving
   relax_after_s: 2        # still this long -> servos go limp: no hum, no heat (0 = always hold)
+  liveliness: 1.0         # size of nods, wiggles and glances (0.5 = calmer, 0 = head stays put)
+  idle_glances: true      # turn along with the eyes' glances when idle
+  sleepy_after_min: 5     # idle this long -> head droops (0 = never)

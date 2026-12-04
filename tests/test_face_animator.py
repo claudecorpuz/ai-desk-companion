@@ -122,3 +122,11 @@ def test_run_draws_frames_and_stops():
 def test_face_config_rejects_backwards_ranges():
     with pytest.raises(ValueError):
         FaceConfig(blink_min_s=5, blink_max_s=2)
+
+
+def test_glances_are_announced_so_the_head_can_follow():
+    animator, clock = make(glance=True, glance_min_s=1, glance_max_s=1)
+    seen = []
+    animator.on_glance = lambda x, y: seen.append((x, y))
+    run_for(animator, clock, 3.5)
+    assert len(seen) == 3 and all(-1 <= x <= 1 and -1 <= y <= 1 for x, y in seen)

@@ -187,6 +187,9 @@ class HeadConfig(StrictModel):
     speed_dps: float = Field(default=90, gt=0, le=600)     # top speed, degrees per second
     update_hz: int = Field(default=50, ge=5, le=100)       # how often a move sends a new pulse
     relax_after_s: float = Field(default=2, ge=0, le=60)   # still this long -> servos go limp (0 = never)
+    liveliness: float = Field(default=1.0, ge=0, le=2)     # size of nods, wiggles, glances (0 = head stays put)
+    idle_glances: bool = True                              # turn along with the eyes' glances when idle
+    sleepy_after_min: float = Field(default=5, ge=0)       # idle this long -> head droops (0 = never)
 
     @model_validator(mode="after")
     def _different_channels(self) -> "HeadConfig":

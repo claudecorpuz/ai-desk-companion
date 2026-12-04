@@ -58,6 +58,9 @@ class Animator:
         self._last_update = now
         self._start = now
 
+        # Called with (x, y) each time the eyes pick a glance, so the head can turn with them
+        self.on_glance: Callable[[float, float], None] | None = None
+
         self._running = False
         self._last_drawn: tuple[Expression, int] | None = None
         self.frames_drawn = 0
@@ -121,6 +124,8 @@ class Animator:
                 self._gaze_target = (self._between(-0.7, 0.7), self._between(-0.4, 0.4))
             self._next_glance = now + self._between(self.config.glance_min_s,
                                                     self.config.glance_max_s)
+            if self.on_glance:
+                self.on_glance(*self._gaze_target)
         elif self._talking and self._look_override is None:
             self._gaze_target = (0.0, 0.0)  # look at you while talking
 

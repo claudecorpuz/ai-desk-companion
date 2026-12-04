@@ -1,0 +1,166 @@
+import random
+
+import pytest
+
+from companion.config import HeadConfig
+from companion.events import (EventBus, Glanced, LookAt, Problem, State, StateChanged, Touched,
+                              WakeHeard)
+from companion.head.controller import NOD_GAP_S, POSES, SLEEPY, HeadController
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+class FakeHead:
+    """Records where the controller asks the head to look."""
+
+    def __init__(self):
+        self.looks: list[tuple[float, float, float | None]] = []
+        self.position = (0.0, 0.0)
+
+    def look(self, pan=None, tilt=None, speed_dps=None):
+        self.looks.append((pan, tilt, speed_dps))
+        self.position = (pan, tilt)
+
+    @property
+    def last(self):
+        return self.looks[-1][:2]
+
+
+def make(**config):
+    bus, clock, head = EventBus(), FakeClock(), FakeHead()
+    controller = HeadController(bus, head, HeadConfig(driver="memory", **config), clock=clock,
+                                rng=random.Random(1))
+    return bus, clock, head, controller
+
+
+def wait(clock, controller, seconds, step=0.05):
+    for _ in range(round(seconds / step)):
+        clock.now += step
+        controller.tick()
+
+
+def test_each_state_has_its_pose():
+    bus, clock, head, _ = make()
+    for state in (State.LISTENING, State.THINKING, State.SPEAKING, State.IDLE):
+        bus.publish(StateChanged(state))
+        assert head.last == POSES[state]
+
+
+def test_wake_word_perks_up_then_settles():
+    bus, clock, head, controller = make()
+    bus.publish(StateChanged(State.IDLE))
+    bus.publish(WakeHeard(0.9))
+    assert head.last[1] > 0          # chin up straight away
+    wait(clock, controller, 0.5)
+    assert head.last == POSES[State.IDLE]
+
+
+def test_speaking_nods_now_and_then():
+    bus, clock, head, controller = make()
+    bus.publish(StateChanged(State.SPEAKING))
+    wait(clock, controller, NOD_GAP_S[1] * 2)
+    tilts = [t for _, t, _ in head.looks]
+    assert min(tilts) < POSES[State.SPEAKING][1]   # dipped for a nod
+    assert head.last == POSES[State.SPEAKING]      # and came back
+
+
+def test_no_nods_once_speaking_is_over():
+    bus, clock, head, controller = make()
+    bus.publish(StateChanged(State.SPEAKING))
+    bus.publish(StateChanged(State.IDLE))
+    count = len(head.looks)
+    wait(clock, controller, 5)
+    assert len(head.looks) == count
+
+
+@pytest.mark.parametrize("gesture", ["tap", "double_tap", "long_press"])
+def test_touches_make_a_gesture_and_return(gesture):
+    bus, clock, head, controller = make()
+    bus.publish(StateChanged(State.IDLE))
+    count = len(head.looks)
+    bus.publish(Touched(gesture, 120, 120))
+    wait(clock, controller, 3)
+    assert len(head.looks) > count + 1
+    assert head.last == POSES[State.IDLE]
+
+
+def test_touches_are_ignored_during_a_conversation():
+    bus, clock, head, controller = make()
+    bus.publish(StateChanged(State.LISTENING))
+    count = len(head.looks)
+    bus.publish(Touched("tap", 120, 120))
+    wait(clock, controller, 1)
+    assert len(head.looks) == count
+
+
+def test_swipe_left_turns_to_his_right_like_the_eyes():
+    bus, clock, head, controller = make()
+    bus.publish(StateChanged(State.IDLE))
+    bus.publish(Touched("swipe_left", 120, 120))
+    assert head.last[0] > 0
+
+
+def test_glances_turn_the_head_the_way_the_eyes_look():
+    bus, clock, head, controller = make()
+    bus.publish(StateChanged(State.IDLE))
+    bus.publish(Glanced(0.5, 0.0))   # eyes to YOUR right = his left
+    assert head.last[0] < 0
+    bus.publish(StateChanged(State.LISTENING))
+    count = len(head.looks)
+    bus.publish(Glanced(0.5, 0.0))   # not while in a conversation
+    assert len(head.looks) == count
+
+
+def test_glances_can_be_switched_off():
+    bus, clock, head, controller = make(idle_glances=False)
+    bus.publish(StateChanged(State.IDLE))
+    count = len(head.looks)
+    bus.publish(Glanced(0.5, 0.0))
+    assert len(head.looks) == count
+
+
+def test_droops_when_sleepy_and_a_touch_wakes_him():
+    bus, clock, head, controller = make(sleepy_after_min=1)
+    bus.publish(StateChanged(State.IDLE))
+    wait(clock, controller, 61)
+    assert controller.sleeping and head.last == SLEEPY
+    bus.publish(Touched("tap", 120, 120))
+    assert not controller.sleeping
+    wait(clock, controller, 1)
+    assert head.last == POSES[State.IDLE]
+
+
+def test_problem_droops_briefly():
+    bus, clock, head, controller = make()
+    bus.publish(StateChanged(State.IDLE))
+    bus.publish(Problem("brain", "no internet"))
+    assert head.last[1] < 0
+    wait(clock, controller, 2.5)
+    assert head.last == POSES[State.IDLE]
+
+
+def test_liveliness_scales_every_move():
+    bus, clock, head, _ = make(liveliness=0.5)
+    bus.publish(StateChanged(State.THINKING))
+    assert head.last == (POSES[State.THINKING][0] / 2, POSES[State.THINKING][1] / 2)
+    bus2, _, still, _ = make(liveliness=0)
+    bus2.publish(StateChanged(State.THINKING))
+    assert still.last == (0, 0)
+
+
+def test_look_at_turns_part_way_towards_it():
+    bus, clock, head, controller = make()
+    bus.publish(StateChanged(State.LISTENING))
+    head.position = (0.0, 0.0)
+    bus.publish(LookAt(1.0, 0.0))     # right edge of the picture = his right
+    pan, tilt = head.last
+    assert 0 < pan < 33               # turns towards it, but only part of the way
+    count = len(head.looks)
+    bus.publish(LookAt(None))         # lost it: stay put
+    assert len(head.looks) == count

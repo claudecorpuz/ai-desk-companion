@@ -3,7 +3,7 @@ import asyncio
 from collections.abc import Callable
 
 from companion.config import AppConfig
-from companion.events import EventBus, Touched
+from companion.events import EventBus, Glanced, Touched
 from companion.face.animator import Animator
 from companion.face.controller import FaceController
 from companion.face.display import Display
@@ -32,6 +32,7 @@ class Face:
             report(f"[face] the {driver} display didn't start ({error}); carrying on without a face")
             return None
         animator = Animator(display, config.face, report=report)
+        animator.on_glance = lambda x, y: bus.publish(Glanced(x, y))  # the head turns along
         controller = FaceController(bus, animator, config.face)
         touch = cls._start_touch(config, bus, display, report)
         return cls(display, animator, controller, touch)
