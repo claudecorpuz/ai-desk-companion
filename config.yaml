@@ -94,3 +94,19 @@ touch:
   pins:                   # BCM GPIO numbers, not physical pin numbers
     interrupt: 4          #   TP_INT, physical pin 7
     rst: 17               #   TP_RST, physical pin 11
+
+head:
+  driver: auto            # auto (servo board on the Pi, preview window on the PC) | pca9685 | window | memory | none
+  i2c_bus: 1              # shared with the touch chip (pins 3 and 5) through the breadboard
+  address: 0x44           # PiicoDev Servo Driver; `i2cdetect -y 1` should show 44
+  pwm_hz: 50              # servos want one pulse every 20 ms
+  pan:                    # turns left-right
+    channel: 1            #   as printed on the servo board
+    min_us: 500           #   pulse at 0 degrees   (calibrated in step 3)
+    max_us: 2500          #   pulse at 180 degrees
+    range_deg: 180
+  tilt:                   # nods up-down
+    channel: 2
+    min_us: 500
+    max_us: 2500
+    range_deg: 180

@@ -157,6 +157,29 @@ class TouchConfig(StrictModel):
     pins: TouchPins = Field(default_factory=TouchPins)
 
 
+class ServoConfig(StrictModel):
+    channel: int = Field(ge=1, le=4)                       # as printed on the PiicoDev board
+    min_us: float = Field(default=500, ge=200, le=1500)    # pulse at 0 degrees
+    max_us: float = Field(default=2500, ge=1500, le=2800)  # pulse at range_deg degrees
+    range_deg: float = Field(default=180, gt=0, le=360)    # how far min_us..max_us turns it
+
+
+class HeadConfig(StrictModel):
+    # auto = the servo board if this machine has the I2C bus (the Pi), else a preview window (the PC)
+    driver: Literal["auto", "pca9685", "window", "memory", "none"] = "auto"
+    i2c_bus: int = Field(default=1, ge=0)                 # shared with the touch chip (pins 3 and 5)
+    address: int = Field(default=0x44, ge=0x03, le=0x77)  # PiicoDev Servo Driver default
+    pwm_hz: float = Field(default=50, ge=40, le=200)      # servos want a pulse every 20 ms (50 Hz)
+    pan: ServoConfig = Field(default_factory=lambda: ServoConfig(channel=1))   # turns left-right
+    tilt: ServoConfig = Field(default_factory=lambda: ServoConfig(channel=2))  # nods up-down
+
+    @model_validator(mode="after")
+    def _different_channels(self) -> "HeadConfig":
+        if self.pan.channel == self.tilt.channel:
+            raise ValueError("head.pan and head.tilt need different channels")
+        return self
+
+
 class AppConfig(StrictModel):
     brain: BrainConfig
     persona: PersonaConfig
@@ -168,6 +191,7 @@ class AppConfig(StrictModel):
     display: DisplayConfig = Field(default_factory=DisplayConfig)
     face: FaceConfig = Field(default_factory=FaceConfig)
     touch: TouchConfig = Field(default_factory=TouchConfig)
+    head: HeadConfig = Field(default_factory=HeadConfig)
 
 
 def load_config(path: str | Path = "config.yaml") -> AppConfig:
