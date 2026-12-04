@@ -17,8 +17,10 @@ DATA="$WAKEWORD_HOME/data"
 # Pinned versions of the code we clone. A tag, branch or commit hash.
 OWW_REPO="https://github.com/dscripka/openWakeWord"
 OWW_REF="${OWW_REF:-v0.6.0}"
-PSG_REPO="https://github.com/dscripka/piper-sample-generator"   # the fork openWakeWord's notebook uses
-PSG_REF="${PSG_REF:-master}"
+# Official v2.0.0: matches the en_US-libritts_r-medium voice below and phonemizes with piper-phonemize.
+# (dscripka's older fork wants a different voice file and the espeak_phonemizer library.)
+PSG_REPO="https://github.com/rhasspy/piper-sample-generator"
+PSG_REF="${PSG_REF:-v2.0.0}"
 PIPER_MODEL_URL="https://github.com/rhasspy/piper-sample-generator/releases/download/v2.0.0/en_US-libritts_r-medium.pt"
 OWW_MODELS_URL="https://github.com/dscripka/openWakeWord/releases/download/v0.5.1"
 TORCH_INDEX="https://download.pytorch.org/whl/cu121"
@@ -53,6 +55,7 @@ uv pip install --python "$PY" -r "$HERE/requirements-train.txt"
 step "4/6 Source code (openWakeWord $OWW_REF, piper-sample-generator $PSG_REF)"
 clone() {  # clone <url> <dir> <ref>
   if [ ! -d "$2/.git" ]; then git clone "$1" "$2"; fi
+  git -C "$2" remote set-url origin "$1"   # in case the source moved (it did once: fork -> official)
   git -C "$2" fetch --tags --quiet
   git -C "$2" checkout --quiet "$3"
   echo "$(basename "$2"): $(git -C "$2" rev-parse --short HEAD)"
