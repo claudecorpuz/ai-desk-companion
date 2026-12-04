@@ -47,7 +47,11 @@ for s in generate augment train; do
   [ -n "$started" ] || continue
   case "$s" in
     generate) run --generate_clips "1/3 Generate synthetic clips (GPU)" ;;
-    augment)  run --augment_clips  "2/3 Augment clips and compute features" ;;
+    augment)
+      # openWakeWord skips this step if a feature file exists, even a half-written one from a
+      # crash. We only get here when augmenting is wanted, so start clean.
+      rm -f "$RUN_DIR/$NAME"/*_features_*.npy
+      run --augment_clips  "2/3 Augment clips and compute features" ;;
     train)
       # train.py saves the .onnx and then tries to convert it to .tflite, which needs TensorFlow.
       # We only use .onnx on the Pi, so a failure in that last conversion is fine.
