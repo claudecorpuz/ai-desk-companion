@@ -1,4 +1,4 @@
-"""YOUR EXERCISE (Phase 5 step 3): is this face someone July knows?
+"""Is this face someone July knows? (Phase 5 step 3; written by Claude Code at Claude's request.)
 
 SFace turns a face into an "embedding": 128 numbers (a numpy array of shape (128,)). Think of
 it as an arrow pointing somewhere in a 128-dimensional space. Photos of the same person give
@@ -32,7 +32,13 @@ def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
 
     Careful: if either arrow has length 0 (all zeros), dividing would fail. Return 0.0 then.
     """
-    raise NotImplementedError("Your turn: see the explanation at the top of this file")
+    length_a = np.linalg.norm(a)   # sqrt(a[0]**2 + a[1]**2 + ...)
+    length_b = np.linalg.norm(b)
+    if length_a == 0 or length_b == 0:
+        return 0.0                 # no direction to compare
+    # np.dot multiplies element by element and adds it all up: the C# for-loop in one call.
+    # float(): numpy gives a numpy.float32/64; callers (and JSON later) want a plain float.
+    return float(np.dot(a, b) / (length_a * length_b))
 
 
 def best_match(embedding: np.ndarray, known: dict[str, np.ndarray],
@@ -47,4 +53,12 @@ def best_match(embedding: np.ndarray, known: dict[str, np.ndarray],
     Example: known = {"claude": array([...]), "maria": array([...])}
     Hint: loop over known.items() like a C# foreach over a Dictionary, keep the best so far.
     """
-    raise NotImplementedError("Your turn: see the explanation at the top of this file")
+    best_name: str | None = None
+    best_similarity = 0.0
+    for name, known_embedding in known.items():   # foreach (var (name, e) in known)
+        similarity = cosine_similarity(embedding, known_embedding)
+        if best_name is None or similarity > best_similarity:
+            best_name, best_similarity = name, similarity   # tuple assignment: both at once
+    if best_name is not None and best_similarity >= threshold:
+        return best_name, best_similarity
+    return None, best_similarity   # a stranger; still say how close the nearest was
