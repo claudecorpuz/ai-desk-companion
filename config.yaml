@@ -140,3 +140,6 @@ vision:
   models_dir: data/models # YuNet + SFace: `python -m companion.vision models` downloads them
   detect_score: 0.8       # how sure YuNet must be that it's a face (0..1)
   window_scale: 1.0       # PC preview size
+  faces_dir: data/faces   # who July knows: one .npy per person (biometric data: git-ignored, never sent anywhere)
+  match_threshold: 0.363  # SFace similarity at or above this = same person (OpenCV's suggestion)
+  enrol_shots: 10         # shots averaged when learning a face

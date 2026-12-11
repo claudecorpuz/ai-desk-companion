@@ -217,6 +217,9 @@ class VisionConfig(StrictModel):
     models_dir: Path = Path("data/models")              # YuNet + SFace (git-ignored; `vision models` downloads them)
     detect_score: float = Field(default=0.8, gt=0, lt=1)  # how sure YuNet must be that it's a face
     window_scale: float = Field(default=1.0, gt=0, le=4)  # PC preview size
+    faces_dir: Path = Path("data/faces")                # known faces, one .npy each (biometric: git-ignored)
+    match_threshold: float = Field(default=0.363, gt=0, lt=1)  # SFace cosine similarity: at or above = same person
+    enrol_shots: int = Field(default=10, ge=1, le=50)   # shots averaged when enrolling someone
 
 
 class AppConfig(StrictModel):

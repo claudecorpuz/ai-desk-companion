@@ -129,3 +129,108 @@ def test_detector_finds_the_face_in_the_sample_photo():
     assert len(faces[0].landmarks) == 5
     # a different picture size straight after must still work (YuNet is told the new size)
     assert len(detector.find(cv2.resize(photo, (256, 256)))) == 1
+
+
+# --- your exercise: companion/vision/matching.py (run with -k match) ---
+
+from companion.vision.matching import best_match, cosine_similarity  # noqa: E402
+
+
+def test_match_cosine_of_the_same_direction_is_one():
+    a = np.array([1.0, 2.0, 3.0])
+    assert cosine_similarity(a, a) == pytest.approx(1.0)
+    assert cosine_similarity(a, a * 10) == pytest.approx(1.0)  # length doesn't matter
+
+
+def test_match_cosine_of_right_angles_and_opposites():
+    assert cosine_similarity(np.array([1.0, 0.0]), np.array([0.0, 5.0])) == pytest.approx(0.0)
+    assert cosine_similarity(np.array([1.0, 2.0]), np.array([-1.0, -2.0])) == pytest.approx(-1.0)
+
+
+def test_match_cosine_worked_example():
+    # dot = 1*4 + 2*5 + 3*6 = 32; lengths sqrt(14) and sqrt(77); 32 / sqrt(14 * 77) = 0.9746
+    assert cosine_similarity(np.array([1.0, 2.0, 3.0]), np.array([4.0, 5.0, 6.0])) == pytest.approx(0.9746, abs=1e-4)
+
+
+def test_match_cosine_returns_a_plain_float_and_handles_zeros():
+    result = cosine_similarity(np.ones(128, dtype=np.float32), np.ones(128, dtype=np.float32))
+    assert type(result) is float
+    assert cosine_similarity(np.zeros(3), np.array([1.0, 2.0, 3.0])) == 0.0
+
+
+def test_match_best_match_picks_the_most_similar_person():
+    known = {"claude": np.array([1.0, 0.0, 0.0]), "maria": np.array([0.0, 1.0, 0.0])}
+    name, similarity = best_match(np.array([0.9, 0.1, 0.0]), known, threshold=0.5)
+    assert name == "claude" and similarity == pytest.approx(0.9939, abs=1e-3)
+    assert best_match(np.array([0.2, 0.9, 0.1]), known, threshold=0.5)[0] == "maria"
+
+
+def test_match_best_match_says_stranger_below_the_threshold_but_reports_the_nearest():
+    known = {"claude": np.array([1.0, 0.0]), "maria": np.array([0.0, 1.0])}
+    name, similarity = best_match(np.array([1.0, 1.0]), known, threshold=0.9)  # 0.707 to both
+    assert name is None and similarity == pytest.approx(0.7071, abs=1e-3)
+
+
+def test_match_best_match_counts_exactly_the_threshold_as_a_match():
+    known = {"claude": np.array([1.0, 0.0])}
+    assert best_match(np.array([1.0, 0.0]), known, threshold=1.0)[0] == "claude"
+
+
+def test_match_best_match_with_nobody_known():
+    assert best_match(np.array([1.0, 2.0]), {}) == (None, 0.0)
+
+
+# --- recognising (mine) ---
+
+from companion.vision.detector import FoundFace  # noqa: E402
+from companion.vision.enrol import good_shot  # noqa: E402
+from companion.vision.models import SFACE  # noqa: E402
+from companion.vision.recognizer import KnownFaces, average  # noqa: E402
+
+
+def face(w: float, score: float = 0.95) -> FoundFace:
+    return FoundFace(0, 0, w, w, score, ((0, 0),) * 5, np.zeros(15, dtype=np.float32))
+
+
+def test_good_shot_wants_one_big_sure_face():
+    assert good_shot([face(100)], 640) is not None
+    assert good_shot([], 640) is None
+    assert good_shot([face(100), face(90)], 640) is None   # two people would mix up
+    assert good_shot([face(40)], 640) is None              # too small / far away
+    assert good_shot([face(100, score=0.85)], 640) is None  # not sure enough
+
+
+def test_average_counts_each_shot_equally():
+    mean = average([np.array([10.0, 0.0]), np.array([0.0, 1.0])])  # lengths 10 and 1
+    assert mean == pytest.approx([0.5, 0.5])                        # same weight after scaling
+
+
+def test_known_faces_save_load_forget(tmp_path):
+    faces = KnownFaces(tmp_path / "faces")
+    assert faces.load() == {}
+    faces.save("Claude", np.arange(4, dtype=np.float32))
+    loaded = faces.load()
+    assert list(loaded) == ["claude"] and loaded["claude"].tolist() == [0, 1, 2, 3]
+    assert faces.forget("claude") and not faces.forget("claude")
+    with pytest.raises(ValueError):
+        faces.save("../evil", np.zeros(4))
+
+
+needs_both = pytest.mark.skipif(
+    not ((MODELS / YUNET.file).exists() and (MODELS / SFACE.file).exists() and SAMPLE.exists()),
+    reason="models or sample photo not downloaded")
+
+
+@needs_both
+def test_sface_says_a_mirrored_photo_is_the_same_person():
+    from companion.vision.detector import FaceDetector
+    from companion.vision.recognizer import FaceRecognizer
+
+    detector, recognizer = FaceDetector(MODELS / YUNET.file), FaceRecognizer(MODELS / SFACE.file)
+    photo = cv2.imread(str(SAMPLE))
+    a = recognizer.embed(photo, detector.find(photo)[0])
+    mirrored = cv2.flip(photo, 1)
+    b = recognizer.embed(mirrored, detector.find(mirrored)[0])
+    assert a.shape == (128,)
+    similarity = float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))  # (the answer to your exercise!)
+    assert similarity > 0.6
