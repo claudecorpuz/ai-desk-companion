@@ -145,3 +145,10 @@ vision:
   enrol_shots: 10         # shots averaged when learning a face
   fov_deg: [66, 41]       # camera's angle of view in degrees (width, height): Camera Module 3 = 66 x 41, Logitech C920 ~ 70 x 43
   lean_correction: 1      # roll mode: turn the picture back by the head's lean (1 = on, -1 = if it's backwards on the Pi, 0 = off)
+  follow: true            # turn the head towards the biggest face
+  follow_deadband: 0.1    # a face this close to the middle (-1..1) counts as centred
+  recognise_every_s: 1.0  # how often to check who it is (the slow part)
+  lost_after_s: 2.0       # no face this long = gone
+  still_here_s: 30        # while someone stays, tell the face/head every 30 s (keeps July awake)
+  greet: true             # say hello when someone July knows turns up (strangers: he only looks)
+  greet_every_min: 120    # at most once per person per 2 hours

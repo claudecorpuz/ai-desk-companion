@@ -78,6 +78,29 @@ class LookAt:
 
 
 @dataclass
+class FaceSeen:
+    """The camera sees a face (Phase 5). Sent when one appears (new=True), when it's recognised
+    later (new=True again, now with a name), and every vision.still_here_s while it stays
+    (new=False), so July doesn't nod off in front of you. name None = a stranger (or not
+    recognised yet); x, y = where, as in LookAt."""
+    name: str | None
+    x: float
+    y: float
+    new: bool = True
+
+
+@dataclass
+class FaceLost:
+    """No face for vision.lost_after_s."""
+
+
+@dataclass
+class Greet:
+    """Vision would like July to say hello to someone he knows (he only does if idle)."""
+    name: str
+
+
+@dataclass
 class Problem:
     where: str
     message: str

@@ -29,7 +29,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from companion.config import HeadConfig
-from companion.events import (EventBus, Glanced, LookAt, Problem, State, StateChanged, Touched,
+from companion.events import (EventBus, FaceLost, FaceSeen, Glanced, LookAt, Problem, State, StateChanged, Touched,
                               WakeHeard)
 from companion.head.head import Head
 
@@ -45,6 +45,7 @@ POSES = {
 SLEEPY = (0.0, -15.0)
 GLANCE = (15.0, 6.0)        # how far the head follows the eyes' glances (pan, tilt at x, y = 1)
 FOLLOW_GAIN = 0.5           # LookAt: move half way each time, so the head never overshoots
+FOLLOW_HOLD_S = 3.0         # after a LookAt, ignore the eyes' idle glances this long (they'd fight)
 
 # Gestures: (seconds from start, pan offset, tilt offset, speed in deg/s), offsets from the pose.
 # Each ends back at (0, 0) = the pose.
@@ -110,6 +111,8 @@ class HeadController:
         self._next_nod: float | None = None
         self._sleepy_at: float | None = None
         self.sleeping = False
+        self._face_pan: float | None = None  # where the face being followed is (pan), if any
+        self._followed_at = -1e9
         self._running = False
 
         bus.subscribe(StateChanged, self._on_state)
@@ -118,14 +121,20 @@ class HeadController:
         bus.subscribe(Touched, self._on_touched)
         bus.subscribe(Glanced, self._on_glanced)
         bus.subscribe(LookAt, self._on_look_at)
+        bus.subscribe(FaceSeen, self._on_face_seen)
+        bus.subscribe(FaceLost, self._on_face_lost)
 
     # --- moving -------------------------------------------------------------------------
     def _scaled(self, pan: float, tilt: float) -> tuple[float, float]:
         return pan * self.config.liveliness, tilt * self.config.liveliness
 
-    def _set_pose(self, pan: float, tilt: float, speed: float | None = None) -> None:
-        """Where to rest; cancels any gesture in progress."""
+    def _set_pose(self, pan: float, tilt: float, speed: float | None = None,
+                  around_face: bool = False) -> None:
+        """Where to rest; cancels any gesture in progress. around_face: if someone's being
+        followed, the pose is relative to them (thinking = look aside from YOU, not the middle)."""
         self._pose = self._scaled(pan, tilt)
+        if around_face and self._face_pan is not None:
+            self._pose = (self._pose[0] + self._face_pan, self._pose[1])
         self._steps.clear()
         self.head.look(*self._pose, speed_dps=speed)
 
@@ -154,7 +163,8 @@ class HeadController:
             self._sleepy_at = None
         if event.state == State.SPEAKING:
             self._next_nod = now + self.rng.uniform(*NOD_GAP_S) / 2
-        self._set_pose(*self.moves.poses[event.state], speed=60 if event.state == State.IDLE else None)
+        self._set_pose(*self.moves.poses[event.state], speed=60 if event.state == State.IDLE else None,
+                       around_face=True)
 
     def _on_wake(self, event: WakeHeard) -> None:
         self.sleeping = False
@@ -180,6 +190,8 @@ class HeadController:
     def _on_glanced(self, event: Glanced) -> None:
         if not (self.config.idle_glances and self._idle()) or self.sleeping or self._steps:
             return
+        if self.clock() - self._followed_at < FOLLOW_HOLD_S:
+            return  # busy looking at someone: the eyes may wander, the head stays on them
         # The eyes look to YOUR right (x +) = July looks to HIS left = pan -
         glance = self.moves.glance
         pan, tilt = self._scaled(-event.x * glance[0], -event.y * glance[1])
@@ -194,7 +206,17 @@ class HeadController:
             tilt += event.y * event.fov_deg[1] / 2 * FOLLOW_GAIN
         self._steps.clear()
         self._pose = (pan, tilt)  # not scaled: this is where something really is
+        self._face_pan, self._followed_at = pan, self.clock()
         self.head.look(pan, tilt)
+
+    def _on_face_seen(self, event: FaceSeen) -> None:
+        if self._idle():
+            self._wake_up(self.clock())  # someone's there: no nodding off
+
+    def _on_face_lost(self, event: FaceLost) -> None:
+        self._face_pan = None
+        if self._idle() and not self.sleeping:
+            self._set_pose(*self.moves.poses[State.IDLE], speed=45)  # drift back to the middle
 
     # --- timed changes ------------------------------------------------------------------
     def tick(self, now: float | None = None) -> None:

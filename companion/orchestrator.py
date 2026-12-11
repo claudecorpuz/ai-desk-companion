@@ -9,8 +9,8 @@ from companion.brain.sentences import SentenceSplitter
 from companion.config import AppConfig
 from companion.ears.base import SpeechToText
 from companion.ears.wake import WakeWord
-from companion.events import (EventBus, HeardNothing, Problem, ReplyDone, ReplySentence, State,
-                              StateChanged, UserSaid, WakeHeard)
+from companion.events import (EventBus, Greet, HeardNothing, Problem, ReplyDone, ReplySentence,
+                              State, StateChanged, UserSaid, WakeHeard)
 from companion.mouth.base import Speech, TextToSpeech
 
 BEEP_MS = 120
@@ -19,7 +19,7 @@ RETRY_MAX_S = 10.0    # ...doubling each time the same problem repeats, up to th
 SORRY = "Sorry, I couldn't come up with an answer just then. Try me again in a moment."
 
 # How each message was heard, told to the brain so it can apply its [ignore] rule
-HEARD_VIA = {"wake": "(wake word)", "follow_up": "(follow-up)"}
+HEARD_VIA = {"wake": "(wake word)", "follow_up": "(follow-up)", "camera": "(camera)"}
 
 
 class Orchestrator:
@@ -39,6 +39,15 @@ class Orchestrator:
         self.state: State | None = None
         self.rate = config.audio.sample_rate
         self.beep = tone(880, BEEP_MS, self.rate)
+        self._greet: str | None = None    # someone vision would like July to say hello to
+        self._greet_ready = asyncio.Event()
+        bus.subscribe(Greet, self._on_greet)
+
+    def _on_greet(self, event: Greet) -> None:
+        """Only while idle: mid-conversation, a hello would interrupt."""
+        if self.state == State.IDLE:
+            self._greet = event.name
+            self._greet_ready.set()
 
     def _set_state(self, state: State) -> None:
         if state != self.state:
@@ -70,20 +79,31 @@ class Orchestrator:
         """Listen once and reply. Returns how the next turn starts: "wake" or "follow_up"."""
         # The mic is open only while listening. Closing it while July speaks means the
         # follow-up window never hears his own voice still waiting in the mic's queue.
+        greet: str | None = None
         async with aclosing(self.mic.frames()) as frames:
             if via == "wake":
+                # Forget any old hello request BEFORE saying we're idle: vision may ask for
+                # one the moment it hears July is idle, and that request must survive
+                self._greet, self._greet_ready = None, asyncio.Event()
                 self._set_state(State.IDLE)
-                score = await self.wake.wait(frames)
-                self.bus.publish(WakeHeard(score))
-                if self.config.conversation.beep:
-                    await self._beep(frames)
+                score = await self._wake_or_greet(frames)
+                if score is None:  # vision asked for a hello before anyone said the wake word
+                    greet = self._greet
+                else:
+                    self.bus.publish(WakeHeard(score))
+                    if self.config.conversation.beep:
+                        await self._beep(frames)
             elif self.config.conversation.follow_up_seconds == 0:
                 return "wake"
 
-            self._set_state(State.LISTENING)
-            timeout = self.config.conversation.follow_up_seconds if via == "follow_up" else None
-            heard = await self.stt.listen(frames, self.rate, start_timeout_s=timeout)
+            if greet is None:
+                self._set_state(State.LISTENING)
+                timeout = self.config.conversation.follow_up_seconds if via == "follow_up" else None
+                heard = await self.stt.listen(frames, self.rate, start_timeout_s=timeout)
 
+        if greet is not None:  # the mic is closed again: July speaks first
+            replied = await self._reply(f"{greet.capitalize()} just came into view.", "camera")
+            return "follow_up" if replied else "wake"  # leave room for an answer
         if not heard.text.strip():
             if via == "wake":  # after a follow-up window, silence is normal: say nothing
                 self.bus.publish(HeardNothing(heard.audio_seconds, heard.note))
@@ -91,6 +111,25 @@ class Orchestrator:
         self.bus.publish(UserSaid(heard.text, heard.language, via))
         replied = await self._reply(heard.text, via)
         return "follow_up" if replied else "wake"
+
+    async def _wake_or_greet(self, frames) -> float | None:
+        """Wait for the wake word, or for vision to ask for a hello, whichever comes first.
+        Returns the wake word's score, or None for a hello.
+
+        Two tasks race, like Task.WhenAny in C#; the loser is cancelled."""
+        wake = asyncio.create_task(self.wake.wait(frames))
+        greet = asyncio.create_task(self._greet_ready.wait())
+        try:
+            done, _ = await asyncio.wait({wake, greet}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for task in (wake, greet):
+                task.cancel()
+            await asyncio.gather(wake, greet, return_exceptions=True)  # let them finish cancelling
+        if wake in done and not wake.cancelled() and wake.exception() is None:
+            return wake.result()
+        if wake in done:
+            raise wake.exception()  # the wake word failed (e.g. no mic): the usual retry
+        return None
 
     async def _beep(self, frames) -> None:
         await self.speaker.play(self.beep, self.rate)

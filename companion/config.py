@@ -223,6 +223,13 @@ class VisionConfig(StrictModel):
     fov_deg: tuple[float, float] = (66.0, 41.0)         # camera's angle of view (width, height); Camera Module 3
     lean_correction: float = Field(default=1.0, ge=-1, le=1)  # turn the picture back by the head's lean (roll):
                                                         # 1 = on, -1 = other way, 0 = off
+    follow: bool = True                                 # turn the head towards the biggest face
+    follow_deadband: float = Field(default=0.1, ge=0, lt=1)  # this close to the middle (-1..1) = centred
+    recognise_every_s: float = Field(default=1.0, gt=0, le=60)  # who is it? (SFace is the slow part)
+    lost_after_s: float = Field(default=2.0, gt=0, le=60)      # no face this long = gone
+    still_here_s: float = Field(default=30, gt=0, le=600)      # repeat FaceSeen this often while you stay
+    greet: bool = True                                  # say hello when someone he knows turns up
+    greet_every_min: float = Field(default=120, ge=0)   # at most once per person per this many minutes
 
 
 class AppConfig(StrictModel):

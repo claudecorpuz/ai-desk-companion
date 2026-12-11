@@ -16,10 +16,11 @@ import time
 from collections.abc import Callable
 
 from companion.config import FaceConfig
-from companion.events import (EventBus, Problem, ReplyDone, ReplySentence, State,
+from companion.events import (EventBus, FaceSeen, Problem, ReplyDone, ReplySentence, State,
                               StateChanged, Touched, WakeHeard)
 from companion.face.animator import Animator
 
+RECOGNISED_S = 2.0  # happy look when the camera recognises someone
 HOLD_S = 2.0    # how long a reply's mood (or a problem's sad look) lingers
 FLASH_S = 0.5   # how long the surprised look lasts after the wake word
 TICK_S = 0.2    # how often timed changes are checked
@@ -48,6 +49,7 @@ class FaceController:
         bus.subscribe(ReplyDone, self._on_done)
         bus.subscribe(Problem, self._on_problem)
         bus.subscribe(Touched, self._on_touched)
+        bus.subscribe(FaceSeen, self._on_face_seen)
 
     # --- two ways to change the look ------------------------------------------------
     def _show(self, mood: str, hold_s: float = 0.0) -> None:
@@ -129,6 +131,18 @@ class FaceController:
             return
         self._show(reaction.mood, reaction.seconds)
         self._pending = "neutral"  # tick() goes back to neutral when the time is up
+
+    def _on_face_seen(self, event: FaceSeen) -> None:
+        """The camera sees someone. Idle only, like touches. Anyone keeps July awake; someone
+        he knows gets a happy look (the spoken hello, if any, comes from the orchestrator)."""
+        if self.state not in (None, State.IDLE):
+            return
+        self._restart_sleepy_timer(self.clock())
+        if event.new and event.name is not None:
+            self._show("happy", RECOGNISED_S)
+            self._pending = "neutral"
+        else:
+            self._settle("neutral")  # wakes him if he was sleepy
 
     # --- timed changes ----------------------------------------------------------------
     def tick(self, now: float | None = None) -> None:

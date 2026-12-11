@@ -9,10 +9,11 @@ from companion.ears.factory import make_stt
 from companion.ears.openwakeword_wake import OpenWakeWord
 from companion.face.runtime import Face
 from companion.head.runtime import HeadRuntime
-from companion.events import (EventBus, HeardNothing, Problem, ReplyDone, ReplySentence, StateChanged,
-                              Touched, UserSaid, WakeHeard)
+from companion.events import (EventBus, FaceLost, FaceSeen, Greet, HeardNothing, Problem, ReplyDone,
+                              ReplySentence, StateChanged, Touched, UserSaid, WakeHeard)
 from companion.mouth.factory import make_tts
 from companion.orchestrator import Orchestrator
+from companion.vision.runtime import VisionRuntime
 
 
 def console_log(bus: EventBus) -> None:
@@ -26,6 +27,9 @@ def console_log(bus: EventBus) -> None:
     bus.subscribe(HeardNothing, lambda e: print(f"(heard nothing in {e.audio_seconds:.1f} s"
                                                 f"{': ' + e.note if e.note else ''})"))
     bus.subscribe(Touched, lambda e: print(f"(touched: {e.gesture})"))
+    bus.subscribe(FaceSeen, lambda e: print(f"(sees {e.name or 'someone'})") if e.new else None)
+    bus.subscribe(FaceLost, lambda e: print("(nobody in view)"))
+    bus.subscribe(Greet, lambda e: print(f"(would like to greet {e.name})"))
 
 
 async def main() -> None:
@@ -47,10 +51,15 @@ async def main() -> None:
     )
     face = Face.start(config, bus)  # subscribes to the bus; the orchestrator doesn't know
     head = HeadRuntime.start(config, bus)  # the same: turns his head along with the conversation
+    # In roll mode the camera leans with the head: vision turns each picture back by this much
+    lean = (lambda: head.head.position[1]) if head and config.head.tilt_mode == "roll" else (lambda: 0.0)
+    vision = VisionRuntime.start(config, bus, lean)  # sees faces, follows them, asks for hellos
     print(f"Ready. Say the wake word ('{config.wake.model}'). Ctrl+C to stop.")
     try:
         await orchestrator.run()
     finally:
+        if vision:
+            await vision.close()
         if head:
             await head.close()  # back to the middle, then the servos relax
         if face:
