@@ -125,3 +125,18 @@ head:
   liveliness: 1.0         # size of nods, wiggles and glances (0.5 = calmer, 0 = head stays put)
   idle_glances: true      # turn along with the eyes' glances when idle
   sleepy_after_min: 5     # idle this long -> head droops (0 = never)
+
+vision:
+  enabled: true           # false = camera off: July never looks (privacy switch)
+  driver: auto            # auto (Pi camera, else webcam, else the pictures below) | picamera2 | webcam | files | none
+  width: 640              # picture size asked of the camera
+  height: 480
+  fps: 10                 # pictures per second July looks at
+  webcam_index: 0         # PC: 0 = first webcam
+  files_path: data/test-images  # no camera yet: a folder of photos or one video file (git-ignored)
+  rotation: 0             # 0 | 90 | 180 | 270: undo how the camera is mounted
+  hflip: false
+  vflip: false
+  models_dir: data/models # YuNet + SFace: `python -m companion.vision models` downloads them
+  detect_score: 0.8       # how sure YuNet must be that it's a face (0..1)
+  window_scale: 1.0       # PC preview size

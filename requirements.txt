@@ -22,3 +22,6 @@ Pillow==13.0.0
 spidev==3.8; sys_platform == "linux" and platform_machine == "aarch64"
 lgpio==0.2.2.0; sys_platform == "linux" and platform_machine == "aarch64"
 smbus2==0.6.1; sys_platform == "linux" and platform_machine == "aarch64"
+# Vision (Phase 5). Headless = no OpenCV windows (previews use the face's Tk window), and the
+# same package on the PC and the Pi. Picamera2 is NOT from pip: `sudo apt install -y python3-picamera2`.
+opencv-python-headless==5.1.0.95

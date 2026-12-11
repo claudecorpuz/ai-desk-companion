@@ -201,6 +201,24 @@ class HeadConfig(StrictModel):
         return self
 
 
+class VisionConfig(StrictModel):
+    enabled: bool = True          # false = camera off: July never looks (privacy switch)
+    # auto = the Pi camera if Picamera2 is installed, else a webcam if one opens, else the
+    # pictures in files_path (so the PC can test vision without a camera)
+    driver: Literal["auto", "picamera2", "webcam", "files", "memory", "none"] = "auto"
+    width: int = Field(default=640, ge=64, le=4096)    # picture size asked of the camera
+    height: int = Field(default=480, ge=64, le=4096)
+    fps: float = Field(default=10, gt=0, le=60)         # pictures per second July looks at
+    webcam_index: int = Field(default=0, ge=0)          # 0 = the first webcam
+    files_path: Path = Path("data/test-images")         # a folder of pictures or one video file
+    rotation: Literal[0, 90, 180, 270] = 0              # turn the picture to match how the camera is mounted
+    hflip: bool = False                                 # mirror left-right
+    vflip: bool = False                                 # flip upside down
+    models_dir: Path = Path("data/models")              # YuNet + SFace (git-ignored; `vision models` downloads them)
+    detect_score: float = Field(default=0.8, gt=0, lt=1)  # how sure YuNet must be that it's a face
+    window_scale: float = Field(default=1.0, gt=0, le=4)  # PC preview size
+
+
 class AppConfig(StrictModel):
     brain: BrainConfig
     persona: PersonaConfig
@@ -213,6 +231,7 @@ class AppConfig(StrictModel):
     face: FaceConfig = Field(default_factory=FaceConfig)
     touch: TouchConfig = Field(default_factory=TouchConfig)
     head: HeadConfig = Field(default_factory=HeadConfig)
+    vision: VisionConfig = Field(default_factory=VisionConfig)
 
 
 def load_config(path: str | Path = "config.yaml") -> AppConfig:
