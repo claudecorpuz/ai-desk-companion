@@ -143,3 +143,5 @@ vision:
   faces_dir: data/faces   # who July knows: one .npy per person (biometric data: git-ignored, never sent anywhere)
   match_threshold: 0.363  # SFace similarity at or above this = same person (OpenCV's suggestion)
   enrol_shots: 10         # shots averaged when learning a face
+  fov_deg: [66, 41]       # camera's angle of view in degrees (width, height): Camera Module 3 = 66 x 41, Logitech C920 ~ 70 x 43
+  lean_correction: 1      # roll mode: turn the picture back by the head's lean (1 = on, -1 = if it's backwards on the Pi, 0 = off)

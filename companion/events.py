@@ -70,9 +70,11 @@ class Glanced:
 @dataclass
 class LookAt:
     """Something to look at, as seen by the camera (Phase 5): x, y = -1..1 across the
-    picture (x + = July's right, y + = up); x None = lost it."""
+    picture (x + = July's right, y + = up); x None = lost it. fov_deg = the camera's angle of
+    view (width, height) in degrees, so the head knows how far -1..1 really is."""
     x: float | None
     y: float = 0.0
+    fov_deg: tuple[float, float] = (66.0, 41.0)  # Camera Module 3 (standard lens)
 
 
 @dataclass

@@ -220,6 +220,9 @@ class VisionConfig(StrictModel):
     faces_dir: Path = Path("data/faces")                # known faces, one .npy each (biometric: git-ignored)
     match_threshold: float = Field(default=0.363, gt=0, lt=1)  # SFace cosine similarity: at or above = same person
     enrol_shots: int = Field(default=10, ge=1, le=50)   # shots averaged when enrolling someone
+    fov_deg: tuple[float, float] = (66.0, 41.0)         # camera's angle of view (width, height); Camera Module 3
+    lean_correction: float = Field(default=1.0, ge=-1, le=1)  # turn the picture back by the head's lean (roll):
+                                                        # 1 = on, -1 = other way, 0 = off
 
 
 class AppConfig(StrictModel):

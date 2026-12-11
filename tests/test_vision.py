@@ -234,3 +234,59 @@ def test_sface_says_a_mirrored_photo_is_the_same_person():
     assert a.shape == (128,)
     similarity = float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))  # (the answer to your exercise!)
     assert similarity > 0.6
+
+
+# --- step 4: pixels -> LookAt, and undoing the lean ---
+
+from companion.vision.geometry import pan_window, to_look_at, unlean  # noqa: E402
+
+
+@pytest.mark.parametrize("px, py, expected", [
+    (320, 240, (0.0, 0.0)),     # middle
+    (640, 240, (1.0, 0.0)),     # right edge = July's right
+    (0, 240, (-1.0, 0.0)),      # left edge
+    (320, 0, (0.0, 1.0)),       # top = up (picture y grows down)
+    (480, 360, (0.5, -0.5)),    # right and below
+    (700, -10, (1.0, 1.0)),     # outside the picture: clamped
+])
+def test_to_look_at(px, py, expected):
+    assert to_look_at(px, py, 640, 480) == pytest.approx(expected)
+
+
+def test_unlean_turns_the_picture_clockwise_for_a_lean_to_his_right():
+    frame = np.zeros((101, 101, 3), dtype=np.uint8)
+    frame[10, 50] = 255                       # a dot straight above the centre
+    turned = unlean(frame, 90)                # lean right 90 -> turn the picture clockwise 90
+    ys, xs = np.nonzero(turned[:, :, 0])
+    assert abs(ys.mean() - 50) < 2 and xs.mean() > 85  # the dot is now right of centre
+    assert unlean(frame, 0.2) is frame        # tiny leans aren't worth turning
+
+
+def test_pan_window_slides_with_the_pan():
+    frame = np.tile(np.arange(100, dtype=np.uint8), (10, 1))[:, :, None].repeat(3, axis=2)
+    middle = pan_window(frame, 0, fov_deg=100, keep=0.6)
+    assert middle.shape[1] == 60 and middle[0, 0, 0] == 20
+    assert pan_window(frame, 10, fov_deg=100, keep=0.6)[0, 0, 0] == 30   # turned right: see further right
+    assert pan_window(frame, 90, fov_deg=100, keep=0.6)[0, 0, 0] == 40   # stops at the edge
+
+
+def test_head_turns_further_for_a_wider_camera():
+    from companion.config import HeadConfig
+    from companion.events import EventBus, LookAt
+    from companion.head.controller import HeadController
+    from companion.head.head import Head
+    from companion.head.servos import MemoryServos
+
+    def pan_asked_for(fov):
+        bus = EventBus()
+        head = Head(MemoryServos(), HeadConfig(), report=lambda _: None)
+        asked = []
+        head.look = lambda pan=None, tilt=None, speed_dps=None: asked.append(pan)
+        HeadController(bus, head, HeadConfig())
+        asked.clear()                      # ignore anything the controller did on start
+        bus.publish(LookAt(1.0, 0.0, fov))  # face at the right edge
+        return asked[-1]
+
+    narrow, wide = pan_asked_for((40.0, 30.0)), pan_asked_for((80.0, 30.0))
+    assert narrow == pytest.approx(10.0)   # half the view (20) x follow gain (0.5)
+    assert wide == pytest.approx(2 * narrow)

@@ -45,7 +45,6 @@ POSES = {
 SLEEPY = (0.0, -15.0)
 GLANCE = (15.0, 6.0)        # how far the head follows the eyes' glances (pan, tilt at x, y = 1)
 FOLLOW_GAIN = 0.5           # LookAt: move half way each time, so the head never overshoots
-CAMERA_HALF_FOV = (33.0, 20.0)  # Camera Module 3: 66 x 41 degrees
 
 # Gestures: (seconds from start, pan offset, tilt offset, speed in deg/s), offsets from the pose.
 # Each ends back at (0, 0) = the pose.
@@ -190,9 +189,9 @@ class HeadController:
         if event.x is None or self.sleeping:
             return
         pan, tilt = self.head.position
-        pan += event.x * CAMERA_HALF_FOV[0] * FOLLOW_GAIN
+        pan += event.x * event.fov_deg[0] / 2 * FOLLOW_GAIN  # x = 1 is half the view away
         if self.moves.follow_tilt:
-            tilt += event.y * CAMERA_HALF_FOV[1] * FOLLOW_GAIN
+            tilt += event.y * event.fov_deg[1] / 2 * FOLLOW_GAIN
         self._steps.clear()
         self._pose = (pan, tilt)  # not scaled: this is where something really is
         self.head.look(pan, tilt)

@@ -8,6 +8,7 @@
   python -m companion.vision recognise             live: name and similarity on each face
   python -m companion.vision faces                 who July knows
   python -m companion.vision forget claude         delete a face
+  python -m companion.vision follow                the head turns towards the biggest face
 
 Camera: the Pi camera, else a webcam, else the pictures in vision.files_path (vision.driver: auto).
 --driver and --path override it, e.g. --driver files --path data/test-images
@@ -146,10 +147,73 @@ def run_recognise(config) -> None:
         camera.close()
 
 
+FOLLOW_DEADBAND = 0.1  # a face this close to the middle (-1..1) counts as centred: no move
+
+
+async def follow(app_config, simulate_pan: bool) -> None:
+    """Camera + face finder + head, no voice. On a fixed webcam (simulate_pan) the picture is a
+    window that slides with the head's pan, so the head can 'bring you to the middle' like the
+    real robot, whose camera turns with it."""
+    import asyncio
+
+    from companion.events import EventBus, LookAt, State, StateChanged
+    from companion.head.runtime import HeadRuntime
+    from companion.vision.detector import FaceDetector
+    from companion.vision.geometry import pan_window, to_look_at, unlean
+    from companion.vision.preview import VisionPreview, draw_faces, to_image
+
+    config = app_config.vision
+    detector = FaceDetector(model_path(config.models_dir, YUNET), config.detect_score)
+    camera = make_camera(config)
+    if camera is None:
+        raise SystemExit("No camera to look through.")
+    bus = EventBus()
+    head = HeadRuntime.start(app_config, bus)
+    if head is None:
+        camera.close()
+        raise SystemExit("No head (head.driver resolves to none).")
+    bus.publish(StateChanged(State.IDLE))
+    keep = 0.6
+    fov = (config.fov_deg[0] * keep, config.fov_deg[1]) if simulate_pan else config.fov_deg
+    roll = app_config.head.tilt_mode == "roll"
+    width = int(camera.width * keep) if simulate_pan else camera.width
+    preview = VisionPreview(width, camera.height, config.window_scale, title="July follows")
+
+    def look() -> tuple:
+        frame = camera.read()
+        if frame is None:
+            return None, []
+        pan, tilt = head.head.position
+        if simulate_pan:
+            frame = pan_window(frame, pan, config.fov_deg[0], keep)
+        elif roll and config.lean_correction:
+            frame = unlean(frame, tilt * config.lean_correction)
+        return frame, detector.find(frame)
+
+    print("Move about in front of the camera. Close a window or Ctrl+C to stop.")
+    try:
+        while preview.open:
+            frame, faces = await asyncio.to_thread(look)
+            if frame is not None:
+                if faces:
+                    h, w = frame.shape[:2]
+                    x, y = to_look_at(*faces[0].centre, w, h)
+                    if abs(x) > FOLLOW_DEADBAND or abs(y) > FOLLOW_DEADBAND:
+                        bus.publish(LookAt(x, y, fov))
+                image = to_image(frame)
+                draw_faces(image, faces)
+                preview.show(image)
+            await asyncio.sleep(1 / config.fps)
+    finally:
+        preview.close()
+        await head.close()
+        camera.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["models", "test", "detect", "enrol", "recognise",
-                                            "faces", "forget"])
+                                            "faces", "forget", "follow"])
     parser.add_argument("name", nargs="?", help="who, for enrol and forget")
     parser.add_argument("--driver", choices=["auto", "picamera2", "webcam", "files"])
     parser.add_argument("--path", type=Path, help="pictures folder or video file for --driver files")
@@ -187,6 +251,20 @@ def main() -> None:
         return
     if args.command == "recognise":
         run_recognise(config)
+        return
+    if args.command == "follow":
+        import asyncio
+
+        from companion.vision.factory import has_picamera2
+
+        app_config = load_config(args.config)
+        app_config = app_config.model_copy(update={"vision": config})
+        # A fixed camera (PC) can't turn with the head, so pretend it does
+        simulate = config.driver in ("webcam", "files") or (config.driver == "auto" and not has_picamera2())
+        try:
+            asyncio.run(follow(app_config, simulate))
+        except KeyboardInterrupt:
+            pass
         return
 
     detector = None
